@@ -370,6 +370,18 @@ dilution-ignored       12 cases                                 reported
   the interval still reaches it. Reported, not required — it is the cost the dilution option
   removes.
 
+offset-coverage        72 cases                                 95 % interval
+  With the default bounds, which leave the signal offset free, the interval holds the true binding
+  constant as often as its 95 % level says whether the true offset is zero or lies 3 % of the signal
+  range below zero, as a blank or reference subtraction leaves it, across every assay, regime and
+  noise size.
+
+offset-floor           72 cases                                 reported
+  What the same titrations give when the fit is held to an offset of zero or more, the choice for a
+  raw signal that includes its blank: how often the interval reaches the true binding constant, how
+  wide it is and how far log10 Ka lands from the truth. Reported, not required — it is what the
+  floor costs where the offset is below zero and buys where it is zero.
+
 shared-source-coverage 36 cases                                 95 % interval
   The reported interval holds its level when one error of four percent is common to every
   concentration of the sample — one stock behind the host, the fixed partner and the titrant — the

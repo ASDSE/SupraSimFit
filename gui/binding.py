@@ -90,8 +90,8 @@ brings the defaults back.</p>
 
 _UNLIMITED_HELP_HTML = """
 <p>A signal parameter with no upper limit shows an empty upper field: leave it empty to
-keep none. Signals that were blank-subtracted can need an offset below zero: enter a
-negative lower bound for it.</p>
+keep none. The baseline I<sub>0</sub> has no lower limit either, since subtracting a blank
+or normalising can take it below zero; the signal coefficients start at 0.</p>
 """
 
 _BOUNDS_KA_HELP_HTML = """
@@ -338,23 +338,27 @@ class BoundEntry:
         """The parameter as the interface names it: a binding constant by its glossary name, ``Kₐ guest``."""
         return fmt_param_plain(self.key)
 
-    @property
-    def may_be_unbounded(self) -> bool:
-        """Whether the parameter has no upper limit while its upper field is empty: a signal parameter's."""
-        return math.isinf(self.default[1])
+    def may_be_unbounded(self, side: int) -> bool:
+        """Whether the parameter has no limit on *side* (0 lower, 1 upper) while that field is empty.
+
+        A signal parameter's upper side, and the signal offset's lower side: where the
+        default has no limit.
+        """
+        return math.isinf(self.default[side])
+
+    def _unbounded(self, side: int) -> bool:
+        return self.may_be_unbounded(side) and not self.amounts[side].text.strip()
 
     def values(self) -> tuple[float, float] | None:
-        lo = self.amounts[0].value()
-        hi = math.inf if self.may_be_unbounded and not self.amounts[1].text.strip() else self.amounts[1].value()
+        lo, hi = (self.default[side] if self._unbounded(side) else self.amounts[side].value() for side in (0, 1))
         return None if lo is None or hi is None else (lo, hi)
 
     def problem(self) -> str | None:
         """Why these bounds cannot be used, naming the parameter; ``None`` when they can."""
         values = self.values()
         if values is None:
-            for amount, edge in zip(self.amounts, ('lower', 'upper'), strict=True):
-                unbounded = edge == 'upper' and self.may_be_unbounded and not amount.text.strip()
-                if amount.value() is None and not unbounded:
+            for side, (amount, edge) in enumerate(zip(self.amounts, ('lower', 'upper'), strict=True)):
+                if amount.value() is None and not self._unbounded(side):
                     shown = amount.text.strip()
                     says = f'“{shown}” is not a number' if shown else 'is empty'
                     return f'{self.name}: the {edge} bound {says}. Enter a number, such as 1e3.'

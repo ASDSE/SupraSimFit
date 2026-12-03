@@ -26,7 +26,7 @@ from core.units import Q_
 from tests.conftest import HG2_TRUE, _make_hg2_data
 from validation.checks import CHECKS
 from validation.generate import dataset
-from validation.reference import AGREEMENT_DECADES, reference_intervals
+from validation.reference import AGREEMENT_DECADES, float_bounds, reference_intervals
 
 _CASES = {case.id: case for case in CHECKS['reference-agreement'].cases}
 
@@ -185,8 +185,10 @@ def test_the_reference_edge_is_where_an_exhaustive_computation_puts_it(case_id, 
         pinned = json.loads((_EDGE_INPUTS / f'{case.assay}_m{case.replicates}_seed{seed}.json').read_text())
         weights = np.asarray(pinned['point_weights'])
         inflation = pinned['inflation']
+    # The exhaustive computations held the offset at or above zero, the raw-signal choice, so the reference is too.
+    floor = {**float_bounds(data.assay), 'I0': (0.0, np.inf)}
     found = reference_intervals(
-        data.assay, signals, case.error_model, seed, case.id, weights=weights, inflation=inflation
+        data.assay, signals, case.error_model, seed, case.id, weights=weights, inflation=inflation, bounds=floor
     )[key]
     assert abs(np.log10(found[side]) - edge) <= AGREEMENT_DECADES
 
@@ -214,7 +216,11 @@ def test_the_reference_takes_its_best_fit_from_the_lower_of_two_basins():
     assay = ASSAY_CLASSES[AssayType.GDA](
         x_data=Q_(np.array(stored['titrant']), 'M'), y_data=Q_(signals.mean(axis=0), 'au'), **conditions
     )
-    low, _ = reference_intervals(assay, signals, ErrorModel(), 200, 'GDA,K=1000,n=12,noise=0.01')['Ka_guest']
+    # The exhaustive computation held the offset at or above zero, the raw-signal choice, so the reference is too.
+    floor = {**float_bounds(assay), 'I0': (0.0, np.inf)}
+    low, _ = reference_intervals(assay, signals, ErrorModel(), 200, 'GDA,K=1000,n=12,noise=0.01', bounds=floor)[
+        'Ka_guest'
+    ]
     assert abs(np.log10(low) - 7.0970199) <= AGREEMENT_DECADES
 
 

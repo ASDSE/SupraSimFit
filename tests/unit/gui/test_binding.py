@@ -321,6 +321,22 @@ def test_a_signal_parameter_has_no_upper_limit_until_one_is_entered():
     assert form.bound_problems() == ['Kₐ guest: the upper bound is empty. Enter a number, such as 1e3.']
 
 
+def test_the_signal_offset_has_no_lower_limit_until_one_is_entered():
+    """Subtracting a blank can take the baseline below zero, so the offset's empty lower field means no limit."""
+    form = _form()
+    entry = form.bound_entries['I0']
+    assert [a.text for a in entry.amounts] == ['', ''] and entry.values() == (-math.inf, math.inf)
+
+    form.edit_bound('I0', 0, '0')  # the raw-signal choice: a signal that includes its blank
+    assert form.custom_bounds()['I0'][0].magnitude == 0.0
+
+    form.edit_bound('I0', 0, '')
+    assert form.bound_problems() == [] and form.custom_bounds() is None
+    # A coefficient keeps its floor: an empty lower field there is a bound left out.
+    form.edit_bound('I_dye_bound', 0, '')
+    assert form.bound_problems() == ['I_HD: the lower bound is empty. Enter a number, such as 1e3.']
+
+
 def test_reset_brings_the_defaults_back():
     form = _form()
     form.set_bounds('Ka_guest', 1e2, 1e4)

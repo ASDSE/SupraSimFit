@@ -386,9 +386,14 @@ def dataset(scenario: Scenario, seed: int) -> Dataset:
     truth, conditions, conc, x, stock = _truth(scenario, truth_rng)
     totals = _point_totals(scenario, conditions, x, stock)
     bare = _clean_signal(scenario, truth, totals, x)
-    offset = (
-        I0_FRACTION * float(np.ptp(bare)) if (truth_rng.integers(2) if scenario.i0 is None else scenario.i0) else 0.0
-    )
+    if scenario.offset is not None:
+        offset = scenario.offset * float(np.ptp(bare))
+    else:
+        offset = (
+            I0_FRACTION * float(np.ptp(bare))
+            if (truth_rng.integers(2) if scenario.i0 is None else scenario.i0)
+            else 0.0
+        )
     truth['I0'] = offset
     sine = scenario.misfit_sine * float(np.ptp(bare)) * np.sin(np.pi * x / x.max()) if scenario.misfit_sine else None
     clean = bare + offset

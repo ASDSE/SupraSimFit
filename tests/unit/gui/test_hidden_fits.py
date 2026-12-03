@@ -594,7 +594,7 @@ def test_a_bound_that_cannot_be_read_hides_the_fit(qapp, make_session, fit, dial
     """While a row cannot be read, the bounds on screen describe no fit, the one shown included."""
     session = _shown_session(qapp, make_session, fit)
 
-    _type_bound(session, 'I0', 0, '')
+    _type_bound(session, 'I0', 0, 'abc')
 
     assert session.model.hidden_results_note() == (
         'This fit was made on replicates A and B. The I₀ bounds cannot be read now. Set them back to −100 to 100 '

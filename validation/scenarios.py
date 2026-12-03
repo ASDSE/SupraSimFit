@@ -263,6 +263,15 @@ class Scenario:
         signal down to a small fraction of its top.
     i0 : bool | None
         Whether the truth carries a signal offset; drawn per seed when ``None``.
+    offset : float | None
+        The truth's signal offset as a fraction of the offset-free signal's
+        range, set rather than drawn, and negative where a blank or a
+        reference was subtracted; ``None`` leaves it to *i0*.
+    offset_floor : bool
+        The fit is given a lower bound of zero under the offset — the choice
+        for a raw signal that includes its blank — instead of the default,
+        which bounds it on neither side. A statement about the fit, so the
+        titration is the same as without it.
     dark_free_dye : bool
         The free dye emits nothing, so its coefficient's lower bound is the
         truth and the fit meets an active bound.
@@ -337,6 +346,8 @@ class Scenario:
     titrant_span: float | None = None
     titrant_decades: float = 0.0
     i0: bool | None = None
+    offset: float | None = None
+    offset_floor: bool = False
     dark_free_dye: bool = False
     specs: tuple[SpecEntry, ...] = ()
     entry_multiple: float = 1.0
@@ -398,6 +409,10 @@ class Scenario:
             )
         if self.titrant_decades < 0:
             raise ValueError('a log-spaced titrant series spans a positive number of decades; 0 spaces it evenly.')
+        if self.offset is not None and self.i0 is not None:
+            raise ValueError('the offset is either set (offset) or drawn (i0), not both.')
+        if self.dark_free_dye and self.assay not in ONE_KA:
+            raise ValueError(f'{self.assay} has no dye whose free form could be dark.')
         if self.additions < 0 or self.stated_additions < 0:
             raise ValueError('the error of an addition is a standard deviation and cannot be negative.')
         if not self.sequential and not (self.additions or self.stated_additions):
@@ -442,6 +457,8 @@ class Scenario:
             parts.append(f'log={self.titrant_decades:g}')
         if self.i0 is not None:
             parts.append('I0' if self.i0 else 'noI0')
+        if self.offset is not None:
+            parts.append(f'off={self.offset:g}')
         if self.dark_free_dye:
             parts.append('dark')
         if self.misfit_sine:
@@ -495,6 +512,8 @@ class Scenario:
             parts.append(f'titr={self.titrant_error:g}')
         if not self.declare_stock:
             parts.append('nostock')
+        if self.offset_floor:
+            parts.append('I0>=0')
         if self.shared_sources:
             parts.append('src(' + '/'.join(s.token for s in self.shared_sources) + ')')
         if self.stated_additions:
@@ -1285,6 +1304,40 @@ def addition_joint_grid() -> list[Scenario]:
     ]
 
 
+#: True signal offsets of :func:`offset_floor_grid`, as fractions of the
+#: offset-free signal's range: none, and the small negative baseline a blank or
+#: reference subtraction leaves.
+OFFSETS = (0.0, -0.03)
+
+
+def offset_floor_grid() -> list[Scenario]:
+    """Every assay across the three regimes and both noise sizes, its offset at zero or below, fitted twice.
+
+    Once with the default bounds, which leave the offset free, and once with a
+    floor of zero under it. The two share their :attr:`~Scenario.data_id`, so
+    what the rows show is the floor alone. Where the dye's total is held fixed
+    (IDA, DBA host-to-dye) its mass balance folds the free dye's signal into
+    the baseline, so there the free dye is dark and the true offset is the
+    baseline the floor acts on.
+    """
+    return [
+        Scenario(
+            assay=assay,
+            regime=regime,
+            n_points=12,
+            noise=noise,
+            offset=offset,
+            offset_floor=floor,
+            dark_free_dye=assay in ('IDA', 'DBA_HtoD'),
+        )
+        for assay in ASSAYS
+        for regime in (0.1, 10.0, 1000.0)
+        for noise in NOISE
+        for offset in OFFSETS
+        for floor in (False, True)
+    ]
+
+
 def all_scenarios() -> Iterator[Scenario]:
     """Every scenario of every named grid, for the uniqueness check."""
     for grid in (
@@ -1312,6 +1365,7 @@ def all_scenarios() -> Iterator[Scenario]:
         addition_aware_grid,
         addition_replicate_grid,
         addition_joint_grid,
+        offset_floor_grid,
     ):
         yield from grid()
     yield from conflict_grid((1.0,))

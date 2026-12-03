@@ -560,6 +560,19 @@ def sobol_coverage(row: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def offset_coverage(row: dict[str, Any]) -> dict[str, Any]:
+    """The interval at the inputs as entered, with the signed error of log₁₀ of each binding constant beside it."""
+    out = conditional_coverage(row)
+    for key, error in (row.get('err') or {}).items():
+        out[f'~err.{key}'] = error
+    return out
+
+
+def offset_floor(row: dict[str, Any]) -> dict[str, Any]:
+    """:func:`offset_coverage` of a fit given a floor of zero under the offset, every series reported."""
+    return {key if key.startswith('~') else f'~{key}': value for key, value in offset_coverage(row).items()}
+
+
 def dilution_ignored(row: dict[str, Any]) -> dict[str, Any]:
     """What a diluted titration fitted with constant totals gives: the coverage and the signed error.
 
@@ -939,6 +952,33 @@ CHECKS: dict[str, Check] = {
         ),
         metrics=dilution_ignored,
         cases=tuple(scenarios.dilution_ignored_grid()),
+        row=score,
+        stages=(200,),
+    ),
+    'offset-coverage': Check(
+        name='offset-coverage',
+        claim=(
+            'With the default bounds, which leave the signal offset free, the interval holds the true '
+            'binding constant as often as its 95 % level says whether the true offset is zero or lies 3 % '
+            'of the signal range below zero, as a blank or reference subtraction leaves it, across every '
+            'assay, regime and noise size.'
+        ),
+        metrics=offset_coverage,
+        cases=tuple(case for case in scenarios.offset_floor_grid() if not case.offset_floor),
+        row=score,
+        criterion=COVERAGE,
+        criterion_reason=_COVERAGE_REASON + ' Beside it the median signed error of log10 Ka is reported.',
+    ),
+    'offset-floor': Check(
+        name='offset-floor',
+        claim=(
+            'What the same titrations give when the fit is held to an offset of zero or more, the choice '
+            'for a raw signal that includes its blank: how often the interval reaches the true binding '
+            'constant, how wide it is and how far log10 Ka lands from the truth. Reported, not required — '
+            'it is what the floor costs where the offset is below zero and buys where it is zero.'
+        ),
+        metrics=offset_floor,
+        cases=tuple(case for case in scenarios.offset_floor_grid() if case.offset_floor),
         row=score,
         stages=(200,),
     ),

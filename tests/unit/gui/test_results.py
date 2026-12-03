@@ -307,12 +307,12 @@ def test_a_split_interval_carries_the_split_badge_its_stretches_and_a_note():
     assert pending.rows[0]['segments'] == [] and 'once the Kₐ profile is ready' in pending.rows[0]['note']
 
 
-def test_an_open_side_no_more_data_could_close_says_so():
+def test_an_open_side_past_which_the_model_has_no_resolved_fit_says_so():
     closable = result(intervals={'Ka_guest': KaInterval(1e5, 1e12, False, True, 0.95, 16)})
     unsolvable = result(intervals={'Ka_guest': KaInterval(1e5, 1e12, False, True, 0.95, 16, unsolvable_high=True)})
 
     assert R.ka_blocks(closable)[0].tooltip == ''
-    assert 'more measurements cannot close it' in R.ka_blocks(unsolvable)[0].tooltip
+    assert 'data do not bound the open side' in R.ka_blocks(unsolvable)[0].tooltip
 
 
 def _stepwise(second):
@@ -426,15 +426,14 @@ def _verdict(verdict, reference='F'):
     return FitDiagnostics(conditional_misfit=test, misfit=test, conflict=None, verdict=verdict)
 
 
-def test_an_offset_held_at_zero_is_named_only_under_a_curve_that_misses_the_data():
-    from gui.plotting.labels import OFFSET_AT_ZERO_NOTE
-
+def test_an_offset_on_a_floor_of_zero_the_user_entered_is_named_in_the_notes():
+    """The offset has no default floor: a zero under it is entered, and an offset held there is said."""
     on_zero = {**result().parameters, 'I0': Q_(0.0, 'au')}
+    floor = {'custom_bounds': {'I0': [0.0, None, 'au']}}
 
     notes = R.parameter_notes
-    assert OFFSET_AT_ZERO_NOTE in notes(result(parameters=on_zero, diagnostics=_verdict(Verdict.MODEL_INADEQUATE)))
-    assert OFFSET_AT_ZERO_NOTE not in notes(result(parameters=on_zero, diagnostics=_verdict(Verdict.CONSISTENT)))
-    assert OFFSET_AT_ZERO_NOTE not in notes(result(diagnostics=_verdict(Verdict.MODEL_INADEQUATE)))
+    assert any('I₀ at 0 a.u.' in note for note in notes(result(parameters=on_zero, fit_config=floor)))
+    assert not any('I₀' in note for note in notes(result(parameters=on_zero)))
 
 
 # ---------------------------------------------------------------------------

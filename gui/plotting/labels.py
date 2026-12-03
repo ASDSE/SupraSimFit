@@ -16,9 +16,8 @@ whether the model and the entered inputs describe the data, and where the fit
 put the inputs it was free to move — so Fit results, Ka confidence and the
 exported report say it in the same words.
 :func:`one_step_sentence` says what the test of a second binding step found,
-:func:`widening_sentences` why an interval is wider than the plain F test's,
-:func:`region_sentence` why the joint region of a pair is, and :func:`offset_note` when a signal offset held at zero may be why the curve
-misses the data.
+:func:`widening_sentences` why an interval is wider than the plain F test's, and
+:func:`region_sentence` why the joint region of a pair is.
 
 Units are formatted by Pint's built-in formatters (``f"{ureg.Unit(unit_str):~H}"``
 for HTML, ``~P`` for pretty Unicode).
@@ -221,12 +220,12 @@ SPLIT_NOTE = (
     'stretches and the interval spans all of them. Ka confidence shows where they are.'
 )
 
-#: Said of an open side the binding model cannot be solved past: the edge is
-#: where the arithmetic stops, not where the data stop, so more points cannot
-#: move it. The bracket reads the same as a side more points would close.
+#: Said of an open side past which the binding model has no fit the engine
+#: resolves: the data do not bound Ka there. The bracket reads the same as a
+#: side more points would close.
 UNSOLVABLE_NOTE = (
-    'the open side is where the binding model stops having a solution, not where the data stop, so more '
-    'measurements cannot close it.'
+    'the data do not bound the open side: past it the binding model has no fit the app can resolve — '
+    'the equilibrium cannot be computed there, or matching the data would need a species brightness at least 10⁸ times the measured signal.'
 )
 
 
@@ -616,31 +615,6 @@ def fmt_bound_note(on_bound: dict) -> str:
         f'The fit ended on a bound entered under Binding model ({held}), which may hold the curve away from '
         'the data. Unless that bound is something you know about the system, widen it and fit again.'
     )
-
-
-#: Said where the fit holds the signal offset on its floor of zero and the
-#: curve misses the data: blank-subtracted signals need an offset below zero.
-OFFSET_AT_ZERO_NOTE = (
-    'The signal offset rests on its lower bound of 0. If the signals were blank-subtracted, allow a negative '
-    'offset under Binding model and fit again.'
-)
-
-
-def offset_note(result) -> str:
-    """:data:`OFFSET_AT_ZERO_NOTE` where it applies to *result*; ``''`` elsewhere.
-
-    It applies when the fit holds a signal offset on a lower bound of zero
-    (:func:`~core.pipeline.reporting.offsets_held_at_zero`) and the misfit
-    test rejects the fit the result reports: an offset held at zero against
-    blank-subtracted data is one way a curve comes to miss them. An offset at
-    zero under a curve the test does not reject is where the data put it.
-    """
-    from core.pipeline.diagnostics import Verdict
-    from core.pipeline.reporting import offsets_held_at_zero
-
-    diagnostics = result.diagnostics
-    rejected = diagnostics is not None and diagnostics.verdict in (Verdict.MODEL_INADEQUATE, Verdict.MODEL_AND_INPUTS)
-    return OFFSET_AT_ZERO_NOTE if rejected and offsets_held_at_zero(result) else ''
 
 
 def _one_figure(p: float) -> str:

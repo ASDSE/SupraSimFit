@@ -338,7 +338,7 @@ def test_what_the_view_says_on_hover_is_attached_to_what_it_explains(session):
     (interval,) = [w for w in view.headline.findChildren(QLabel) if w.text().endswith(R.NO_UPPER)]
     (chart,) = view.headline.findChildren(C.IntervalChart)
 
-    assert 'more measurements cannot close it' in interval.toolTip()
+    assert 'data do not bound the open side' in interval.toolTip()
     assert chart.toolTip() == R.SPLIT_FOOTNOTE
     starred = [i for i, row in enumerate(view.parameters.texts()) if row[0].endswith('*')]
     assert starred and all(view.parameters.cell(i, 0).toolTip().startswith('The data fix only') for i in starred)
