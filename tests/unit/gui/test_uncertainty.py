@@ -121,18 +121,19 @@ def test_choosing_another_kind_or_unit_carries_the_numbers_over(start, kind, rel
     _assert_spec(form.spec('Ka_dye'), expected)
 
 
-def test_a_conversion_keeps_the_quantity_and_the_number_used_is_the_number_shown():
-    """2 nM of [Host]₀ = 4.3 µM is the percentage nearest 2/43 %, every figure of it shown, and 2 nM again."""
+def test_a_conversion_keeps_the_exact_quantity_and_only_its_display_is_rounded():
+    """2 nM of [Host]₀ = 4.3 µM is the percentage nearest 2/43 %, shown rounded, and exactly 2 nM again."""
     form = _ida()
     form.set_spec('h0', InputSpec.sigma_abs(2e-9))  # 0.002 µM
 
     form.state_in('h0', True)
     pct = float(Decimal(2) / Decimal(43))  # 2e-9 / 4.3e-6 × 100, rounded once
     assert form.spec('h0') == InputSpec.sigma_pct(pct)
-    assert parse_number(form.entry('h0').texts[0]) == pct  # the text alone reads back as the number used
+    amount = form.entry('h0').amounts[0]
+    assert amount.text == '0.04651'  # the display, to four figures
+    assert parse_number(amount.full) == pct  # the text a user edits reads back as the number used
 
     form.state_in('h0', False)
-    assert form.entry('h0').texts == (f'2{THIN}×{THIN}10⁻³',)  # µM
     assert form.spec('h0') == InputSpec.sigma_abs(2e-9)
 
 

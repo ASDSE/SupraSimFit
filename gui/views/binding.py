@@ -449,7 +449,7 @@ class BindingView(QObject):
         self.no_conditions.setVisible(not form.entries)
         for key, row in self._conditions.items():
             entry = form.entry(key)
-            row.value.set_text(entry.text)
+            row.value.set_text(entry.number.text, entry.number.full)
             row.value.setAccessibleName(f'{entry.name} ({entry.unit})')
             if isinstance(row.unit, C.Dropdown):
                 row.unit.set_current(_UNITS.index(entry.unit))
@@ -464,7 +464,7 @@ class BindingView(QObject):
         self.dilution.setEnabled(on)
         for widget in (self.stock_caption, self.stock_row):
             widget.setVisible(form.diluted)
-        self.stock.set_text(form.stock.text)
+        self.stock.set_text(form.stock.number.text, form.stock.number.full)
         self.stock.setAccessibleName(f'Titrant stock concentration ({form.stock.unit})')
         self.stock_unit.set_current(_UNITS.index(form.stock.unit))
         for control in (self.stock, self.stock_unit):
@@ -482,8 +482,8 @@ class BindingView(QObject):
         # Bounds
         for key, row in self._bounds.items():
             entry = form.bound_entries[key]
-            for field, text in zip(row.fields, entry.texts, strict=True):
-                field.set_text(text)
+            for field, number in zip(row.fields, entry.numbers, strict=True):
+                field.set_text(number.text, number.full)
                 field.setEnabled(on)
             problem = entry.problem()
             row.problem.show_problems([problem] if problem else [])

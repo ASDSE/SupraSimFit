@@ -27,7 +27,7 @@ from gui.design.tokens import SIZE, space
 from gui.plotting.labels import field_text, times_ten, verdict_headline
 from gui.results import Place, interval_caption, ka_blocks, test_rows
 from gui.session_model import Change, SessionModel
-from gui.uncertainty import ADDITION_MODES, REPLICATE_KINDS, InputEntry, spread_pct
+from gui.uncertainty import ADDITION_MODES, REPLICATE_KINDS, InputEntry, Number, spread_pct
 from gui.widgets.assay_conditions import format_condition
 
 _KINDS = (None, SpecKind.SIGMA, SpecKind.INTERVAL)
@@ -462,11 +462,15 @@ class UncertaintyView(QObject):
             row.unit.setVisible(not fixed)
             sigma = entry.kind is SpecKind.SIGMA
             shown = [sigma, not fixed and not sigma, not fixed and not sigma]
-            texts = [entry.texts[0] if sigma else '', *(entry.texts if not fixed and not sigma else ('', ''))]
+            blank = Number.typed('')
+            numbers = [
+                entry.amounts[0] if sigma else blank,
+                *(entry.amounts if not fixed and not sigma else (blank, blank)),
+            ]
             stated_in = '%' if entry.relative else unit
-            for field, visible, text, what in zip(row.fields, shown, texts, _AMOUNTS):
+            for field, visible, number, what in zip(row.fields, shown, numbers, _AMOUNTS):
                 field.setVisible(visible)
-                field.set_text(text)
+                field.set_text(number.text, number.full)
                 field.setAccessibleName(f'{what} of the uncertainty of {entry.name} ({stated_in})')
             spec = form.spec(key)
             problem = form.problem(key)
@@ -480,7 +484,7 @@ class UncertaintyView(QObject):
         problems = form.source_problems()
         for row, source, found in zip(self._sources, form.sources, problems):
             row.name.set_text(source.name)
-            row.sigma.set_text(source.sigma_text)
+            row.sigma.set_text(source.sigma.text, source.sigma.full)
             for key, box in row.ticks.items():
                 box.set_checked(key in source.inputs)
                 box.setEnabled(on)

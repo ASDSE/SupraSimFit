@@ -101,17 +101,17 @@ _UNITS = ('nM', 'µM', 'mM', 'M')
 @pytest.mark.parametrize(
     ('typed', 'base_value'),
     [
-        ('4.3127845', None),  # typed in µM, more figures than a field's six
+        ('4.3127845', None),  # typed in µM, more figures than a field shows
         ('0.000000001', None),  # 1 fM typed in µM: the smallest a coarse unit could lose
         (None, 1 / 3 * 1e-6),  # written from code: a float needing all 17 figures
         (None, 50e-6),  # a typical value written from code
     ],
 )
-def test_a_unit_switch_re_expresses_the_very_same_value_and_back(typed, base_value, there):
-    """The interface never changes a quantity: a unit switch, and the switch back, keep it bit for bit.
+def test_a_unit_switch_and_back_keeps_the_stored_value_bit_for_bit(typed, base_value, there):
+    """The interface never changes a quantity: a unit switch only displays the same value in another unit.
 
-    The value used is the value shown in every unit: the text read back alone, as a
-    keystroke in the field would read it, is that very number.
+    A number typed is shown as typed again once back in its unit; one the form wrote is
+    shown rounded and edited with every figure, which reads back as the very value.
     """
     form = _form()
     if typed is None:
@@ -119,16 +119,17 @@ def test_a_unit_switch_re_expresses_the_very_same_value_and_back(typed, base_val
     else:
         form.edit('h0', typed)  # in µM, the unit the form opens in
         base_value = float(Decimal(typed) * Decimal('1e-6'))  # the number typed, rounded once
-    start = form.entry('h0').text
+    start = form.entry('h0').number
 
     for unit in (there, 'µM'):
         form.set_unit('h0', unit)
         assert form.conditions()['h0'].to('M').magnitude == base_value, unit
         retyped = _form()
         retyped.set_unit('h0', unit)
-        retyped.edit('h0', form.entry('h0').text)
+        retyped.edit('h0', form.entry('h0').number.full)  # what a user editing the field starts from
         assert retyped.conditions()['h0'].to('M').magnitude == base_value, unit
-    assert parse_decimal(form.entry('h0').text) == parse_decimal(start)  # every figure, written the field's way
+    back = form.entry('h0').number
+    assert parse_decimal(back.text) == parse_decimal(start.text)  # every figure typed, written the field's way
 
 
 def test_a_typed_value_is_read_in_the_unit_shown_and_a_unit_switch_keeps_every_figure():
@@ -360,22 +361,8 @@ def test_a_bound_set_from_code_is_the_very_number_it_was_written_from():
     form.set_bounds('Ka_guest', 1.2345678901234e3, 9.87654321e9)
     lo, hi = form.custom_bounds()['Ka_guest']
     assert (lo.magnitude, hi.magnitude) == (1.2345678901234e3, 9.87654321e9)
-    # and it is the number shown: the text reads back as that very number
-    assert [parse_number(t) for t in form.bound_entries['Ka_guest'].texts] == [lo.magnitude, hi.magnitude]
-
-
-def test_a_dye_alone_bound_is_used_as_shown_so_retyping_it_changes_nothing():
-    """A calibration's ±20 % bound is fitted with the number on screen, not with figures the field does not show."""
-    form = _form()
-    form.apply_dye_alone({'I0': (Q_(9876.5424, 'au'), Q_(14814.8136, 'au'))})
-    entry = form.bound_entries['I0']
-    shown = list(entry.texts)
-    before = form.custom_bounds()['I0']
-
-    assert [b.magnitude for b in before] == [parse_number(text) for text in shown]
-    for index, text in enumerate(shown):
-        form.edit_bound('I0', index, text)
-    assert form.custom_bounds()['I0'] == before
+    # and it is the number a user edits: the field's full text reads back as that very number
+    assert [parse_number(n.full) for n in form.bound_entries['Ka_guest'].numbers] == [lo.magnitude, hi.magnitude]
 
 
 def test_dye_alone_bounds_reach_the_signal_coefficients_it_measured_only():

@@ -1476,6 +1476,8 @@ class Field(QWidget):
     *text* with a trailing chevron (a unit menu, a model menu); an editable ``text`` field
     takes words, left-aligned (a name). *width* 0 lets it fill its column. *focused* draws
     the accent outline and the focus halo. A disabled field is drawn sunken, its text in ``text-disabled``.
+    An editable field given a *full* text (:meth:`set_text`) is edited in it: it shows *full*
+    while it has the focus and *text* otherwise, as a spreadsheet cell does.
     """
 
     edited = pyqtSignal(str)
@@ -1495,6 +1497,7 @@ class Field(QWidget):
     ):
         super().__init__()
         self.t, self.text, self.kind, self.prefix, self.suffix, self.focused = t, text, kind, prefix, suffix, focused
+        self.full = text
         self.setFixedHeight(SIZE['control'])
         if width:
             self.setFixedWidth(width)
@@ -1527,12 +1530,17 @@ class Field(QWidget):
             width += QFontMetrics(font('small')).horizontalAdvance(suffix) + space(2)
         return width
 
-    def set_text(self, text: str) -> None:
-        """Show *text*, in the editor too when the field is editable."""
-        self.text = text
-        if self.editor is not None and self.editor.text() != text:
-            self.editor.setText(text)
+    def set_text(self, text: str, full: str | None = None) -> None:
+        """Show *text*, in the editor too when the field is editable; edit *full* (*text* by default) under focus."""
+        self.text, self.full = text, text if full is None else full
+        self._show_editor_text()
         self.update()
+
+    def _show_editor_text(self) -> None:
+        if self.editor is not None:
+            shown = self.full if self.focused else self.text
+            if self.editor.text() != shown:
+                self.editor.setText(shown)
 
     def setAccessibleName(self, name: str) -> None:  # type: ignore[override]
         super().setAccessibleName(name)
@@ -1542,6 +1550,7 @@ class Field(QWidget):
     def eventFilter(self, obj, event) -> bool:  # type: ignore[override]
         if obj is self.editor and event.type() in (QEvent.Type.FocusIn, QEvent.Type.FocusOut):
             self.focused = event.type() == QEvent.Type.FocusIn
+            self._show_editor_text()
             self.update()
         return False
 

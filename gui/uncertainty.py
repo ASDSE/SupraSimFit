@@ -9,8 +9,11 @@ addition. Together they are one :class:`~core.pipeline.inputs.ErrorModel`
 (:meth:`UncertaintyForm.errors`), which feeds the interval of every fit and the
 sensitivity analysis.
 
-Every amount is kept as the text shown for it, so the number used is the number on
-screen; a text that is not a number is a problem naming the input, and so is every
+Every amount is a :class:`Number`: its exact value is what a fit uses, and the field only
+displays it. A number typed is used exactly as typed; a number the form writes — a
+stated uncertainty, a conversion between kinds or to and from percent, a unit switch of
+the condition — keeps its exact value and is shown rounded. A text that is not a number
+is a problem naming the input, and so is every
 statement no fit could use (:meth:`UncertaintyForm.problems`). Each assay's statements
 are kept apart and come back when the assay is chosen again.
 """
@@ -190,6 +193,58 @@ def shifted_text(text: str, places: int) -> str:
     return text if number is None else decimal_text(number.scaleb(places))
 
 
+#: Significant figures a number the form writes is shown to; it is edited with every figure.
+DISPLAY_FIGURES = 4
+
+
+def display_text(value: float, power: int = 0, *, point: bool = False) -> str:
+    """*value* as a field shows a number the form wrote, in a unit ``10**power`` of its base: to
+    :data:`DISPLAY_FIGURES` significant figures, ``''`` for no finite number."""
+    if not math.isfinite(value):
+        return ''
+    shown = Decimal(repr(value)).scaleb(-power)
+    return decimal_text(Decimal(format(shown, f'.{DISPLAY_FIGURES}g')), point=point)
+
+
+@dataclass(frozen=True)
+class Number:
+    """A number a field holds: its exact value in the base unit, the text shown, and the text it is edited in.
+
+    The value is the one source of truth; neither text feeds back into it, and only a
+    user's edit (:meth:`typed`) changes it. A number typed is shown and edited as typed; a
+    number the form wrote (:meth:`written`) is shown to :data:`DISPLAY_FIGURES` and edited
+    with every figure (*full*), the way a spreadsheet cell is. ``value`` is ``None`` where
+    the text typed states no number.
+    """
+
+    value: float | None
+    text: str
+    full: str
+    is_typed: bool
+
+    @classmethod
+    def typed(cls, text: str, power: int = 0) -> Number:
+        """What the user typed, read in a unit ``10**power`` of the base unit exactly as typed."""
+        return cls(exact_value(text, power), text, text, True)
+
+    @classmethod
+    def written(cls, value: float, power: int = 0, *, point: bool = False) -> Number:
+        """*value* (in the base unit) as the form writes it, in a unit ``10**power`` of the base unit."""
+        full = exact_text(value, power, point=point) if math.isfinite(value) else ''
+        return cls(value, display_text(value, power, point=point), full, False)
+
+    def moved(self, power: int, to: int, *, point: bool = False) -> Number:
+        """The same number shown in a unit ``10**to`` of the base unit instead of ``10**power``; the value is kept.
+
+        A number typed keeps every figure typed, its decimal point moved; a text that
+        states no number is kept as it is.
+        """
+        if not self.is_typed:
+            return Number.written(self.value, to, point=point)
+        text = shifted_text(self.text, power - to)
+        return Number(self.value, text, text, True)
+
+
 def _kind_name(kind: SpecKind) -> str:
     """*kind* as a sentence names it: ``a σ``, ``a range``."""
     return 'a σ' if kind is SpecKind.SIGMA else 'a range'
@@ -250,12 +305,11 @@ def spread_pct(spec: InputSpec, nominal: float | None) -> tuple[float, float] | 
 class InputEntry:
     """One input as stated: its kind (``None`` for *Fixed*), percent or unit, and the amounts shown.
 
-    ``texts`` holds one amount for a σ and two (*from*, *to*) for a range, in percent or
-    in ``unit``. ``carried`` is the last uncertainty that varied the input, carried into
+    ``amounts`` holds one number for a σ and two (*from*, *to*) for a range, in percent
+    or in ``unit``. ``carried`` is the last uncertainty that varied the input, carried into
     the next kind chosen; ``pending`` an uncertainty the kind shown could not take yet,
     for want of an entered value above 0. ``refused`` names the kind or unit a switch
-    was refused to while an amount could not be read; ``''`` otherwise. The texts are
-    the amounts: each reads back as the very number the form wrote it from.
+    was refused to while an amount could not be read; ``''`` otherwise.
     """
 
     key: str
@@ -264,11 +318,16 @@ class InputEntry:
     field: ConditionField | None
     kind: SpecKind | None = None
     relative: bool = True
-    texts: tuple[str, ...] = ()
+    amounts: tuple[Number, ...] = ()
     unit: str = ''
     carried: InputSpec = _DEFAULT_SPEC
     pending: InputSpec | None = None
     refused: str = ''
+
+    @property
+    def texts(self) -> tuple[str, ...]:
+        """The amounts as shown."""
+        return tuple(amount.text for amount in self.amounts)
 
 
 @dataclass
@@ -276,8 +335,12 @@ class SourceEntry:
     """One shared error source as stated: its name, its σ in percent as shown, and the inputs it moves."""
 
     name: str
-    sigma_text: str = field_text(DEFAULT_SIGMA_PCT, point=True)
+    sigma: Number = Number.written(DEFAULT_SIGMA_PCT, point=True)
     inputs: set[str] = field(default_factory=set)
+
+    @property
+    def sigma_text(self) -> str:
+        return self.sigma.text
 
 
 @dataclass
@@ -381,9 +444,8 @@ class UncertaintyForm:
         for entry in self.entries():
             unit = self._unit(entry)
             if entry.kind is not None and not entry.relative and entry.unit and entry.unit != unit:
-                if self._values(entry) is not None:
-                    places = self._power(entry, entry.unit) - self._power(entry, unit)
-                    entry.texts = tuple(shifted_text(text, places) for text in entry.texts)
+                old, new = self._power(entry, entry.unit), self._power(entry, unit)
+                entry.amounts = tuple(amount.moved(old, new) for amount in entry.amounts)
                 entry.unit = unit
         if finished:
             self.convert_pending()
@@ -435,7 +497,7 @@ class UncertaintyForm:
             if entry.kind is not None:
                 entry.refused = '%' if relative else self._unit(entry)
                 return
-            entry.texts = ()  # left with Fixed in the other unit, so they no longer apply
+            entry.amounts = ()  # left with Fixed in the other unit, so they no longer apply
         self._carry(entry)
         entry.relative = relative
         if entry.kind is not None:
@@ -444,11 +506,11 @@ class UncertaintyForm:
     def edit(self, key: str, index: int, text: str) -> None:
         """Take *text* as amount *index* of input *key*: its σ, or the *from* (0) or *to* (1) of its range."""
         entry = self.entry(key)
-        texts = list(entry.texts)
-        texts[index] = text
-        entry.texts, entry.pending, entry.refused = tuple(texts), None, ''
         if not entry.relative:
             entry.unit = self._unit(entry)
+        amounts = list(entry.amounts)
+        amounts[index] = Number.typed(text, 0 if entry.relative else self._power(entry, entry.unit))
+        entry.amounts, entry.pending, entry.refused = tuple(amounts), None, ''
 
     def set_spec(self, key: str, spec: InputSpec | None) -> None:
         """State *spec* on input *key* as given; ``None`` fixes it."""
@@ -485,10 +547,11 @@ class UncertaintyForm:
             target = f'{_kind_name(entry.kind)} in {"%" if entry.relative else self._unit(entry)}'
             return self._no_value(key, f'its uncertainty cannot be converted to {target}')
         refused = f' to carry over to {entry.refused}' if entry.refused else ''
-        for text in entry.texts:
+        for amount in entry.amounts:
+            text = amount.text
             if not text.strip():
                 return f'{name} has no amount{refused}: enter a number, or choose “Fixed”.'
-            if parse_number(text) is None:
+            if amount.value is None:
                 over = f', so it cannot be carried over to {entry.refused}' if entry.refused else ''
                 return f'{name}: “{text}” is not a number{over}. Enter a number, or choose “Fixed”.'
         nominal = self.nominal(key)
@@ -531,7 +594,9 @@ class UncertaintyForm:
     def add_source(self, source: SharedSource | None = None) -> None:
         """State one more shared source: *source*, or one under a name no other source has, with a σ to edit."""
         if source is not None:
-            self.sources.append(SourceEntry(source.name, exact_text(source.sigma_pct, point=True), set(source.inputs)))
+            self.sources.append(
+                SourceEntry(source.name, Number.written(source.sigma_pct, point=True), set(source.inputs))
+            )
             return
         taken = {source.name for source in self.sources}
         number = 1
@@ -546,7 +611,7 @@ class UncertaintyForm:
         self.sources[index].name = name
 
     def set_source_sigma(self, index: int, text: str) -> None:
-        self.sources[index].sigma_text = text
+        self.sources[index].sigma = Number.typed(text)
 
     def tick(self, index: int, key: str, on: bool) -> None:
         """Let shared source *index* move input *key*, or not."""
@@ -562,7 +627,7 @@ class UncertaintyForm:
         With *readable*, a σ that is not a number is read as 1 %, for the checks that do not
         concern the σ.
         """
-        sigma = parse_number(source.sigma_text)
+        sigma = source.sigma.value
         if sigma is None:
             sigma = 1.0 if readable else math.nan
         return SharedSource(source.name.strip(), sigma, tuple(key for key in self.keys if key in source.inputs))
@@ -582,7 +647,7 @@ class UncertaintyForm:
             every = source_problems(ErrorModel(shared=tuple(stated)), self._base, self.input_labels())
             own = every[len(reported) :]
             reported = every
-            if parse_number(source.sigma_text) is None:
+            if source.sigma.value is None:
                 own.insert(
                     0,
                     f"The uncertainty of the shared error source '{source.name.strip()}': “{source.sigma_text}” "
@@ -711,15 +776,14 @@ class UncertaintyForm:
         return power_of_ten(unit, entry.field.unit)
 
     def _values(self, entry: InputEntry) -> list[float] | None:
-        """The amounts shown, in percent or in the input's base unit; ``None`` when one cannot be read."""
-        power = 0 if entry.relative else self._power(entry, entry.unit or self._unit(entry))
-        values = [exact_value(text, power) for text in entry.texts]
+        """The amounts, in percent or in the input's base unit; ``None`` when one cannot be read."""
+        values = [amount.value for amount in entry.amounts]
         return None if any(v is None for v in values) else values
 
     @staticmethod
     def _unreadable(entry: InputEntry) -> bool:
         """Whether an amount the entry shows, or keeps while *Fixed*, is not a number."""
-        return entry.pending is None and any(parse_number(text) is None for text in entry.texts)
+        return entry.pending is None and any(amount.value is None for amount in entry.amounts)
 
     def _carry(self, entry: InputEntry) -> None:
         """Keep what the entry states as the uncertainty the next kind starts from.
@@ -731,7 +795,7 @@ class UncertaintyForm:
         if current is not None:
             entry.carried = current
         elif entry.pending is not None:
-            entry.carried, entry.texts = entry.pending, ()
+            entry.carried, entry.amounts = entry.pending, ()
         entry.pending, entry.refused = None, ''
 
     def _write(self, entry: InputEntry, spec: InputSpec) -> None:
@@ -741,15 +805,15 @@ class UncertaintyForm:
         n = _count(kind)
         entry.refused = ''
         if restated is None:
-            entry.pending, entry.texts = spec, ('',) * n
+            entry.pending, entry.amounts = spec, (Number.typed(''),) * n
             return
         entry.pending = None
         values = [restated.sigma] if kind is SpecKind.SIGMA else [restated.lo, restated.hi]
         if entry.relative:
-            entry.texts = tuple(exact_text(v, point=True) for v in values)
+            entry.amounts = tuple(Number.written(v, point=True) for v in values)
         else:
             entry.unit = self._unit(entry)
-            entry.texts = tuple(exact_text(v, self._power(entry, entry.unit)) for v in values)
+            entry.amounts = tuple(Number.written(v, self._power(entry, entry.unit)) for v in values)
 
 
 def _count(kind: SpecKind) -> int:

@@ -140,8 +140,12 @@ line up with the variance budget's table beneath it.
 Numbers use tabular figures so columns align. Scientific notation is `1.59 × 10⁸`, thin
 spaces around `×`, superscript exponent — wherever a number stands: views, saved figures,
 the status bar and the reports, every value with its unit (`RMSE 2.36 a.u.`). A field
-writes a number the same way, with every figure it holds (`9 510`, `4.3`, `1.68 × 10⁷`),
-and reads back what it writes as well as what is typed (`1.68e7`); the binding constants,
+writes a number the same way (`9 510`, `4.3`, `1.68 × 10⁷`) and reads what it writes as
+well as what is typed (`1.68e7`). In Binding model and Input uncertainty a field holds
+its number exactly and only displays it: a number typed is used and shown as typed; one
+the app wrote or converted is shown to four significant figures (`0.04651`) and, while
+the field has the focus, with every figure it holds, so leaving a field unedited changes
+nothing; a unit switch displays the same value in the new unit. The binding constants,
 inputs and signal parameters each carry one label, written alike in rich and in plain text
 (`Kₐ guest`, `Kₐ,dye`, `I_HD` where a subscript of letters has no plain form). Where a view states an interval in prose or a
 headline it shares one power of ten — `1.14 – 2.08 × 10⁸ M⁻¹`; interval-chart rows and

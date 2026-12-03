@@ -278,3 +278,28 @@ def test_a_condition_that_cannot_be_read_shows_no_number_under_input_uncertainty
     row = session._uncertainty._rows['h0']
     assert 'nan' not in row.entered.text().lower()
     assert not any(' is 0 ' in p for p in model.settings.input_problems)
+
+
+def test_a_field_is_edited_with_every_figure_and_leaving_it_unedited_changes_nothing(qapp, session):
+    """A value the form wrote is shown rounded, shows every figure under focus, and is kept bit for bit."""
+    from decimal import Decimal
+
+    from PyQt6.QtCore import QEvent
+    from PyQt6.QtGui import QFocusEvent
+    from PyQt6.QtWidgets import QApplication
+
+    from gui.plotting.labels import parse_decimal
+
+    value = 1 / 3 * 1e-5  # M: a float needing all 17 figures
+    state_binding(session, assay_type=AssayType.IDA, conditions={'h0': value})
+    qapp.processEvents()
+    editor = session._binding._conditions['h0'].value.editor
+    shown = editor.text()
+
+    QApplication.sendEvent(editor, QFocusEvent(QEvent.Type.FocusIn, Qt.FocusReason.TabFocusReason))
+    assert parse_decimal(editor.text()) == Decimal(repr(value)).scaleb(6)  # µM, every figure
+    QApplication.sendEvent(editor, QFocusEvent(QEvent.Type.FocusOut, Qt.FocusReason.TabFocusReason))
+    qapp.processEvents()
+
+    assert editor.text() == shown == '3.333'
+    assert session.model.binding.conditions()['h0'].to('M').magnitude == value
