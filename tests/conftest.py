@@ -18,12 +18,20 @@ Parameter Identifiability Notes:
   degenerate subspace and let Ka be recovered cleanly.
 """
 
+import os
+
 import numpy as np
 import pytest
 
 from core.models.equilibrium import dba_signal, gda_signal, h2g_signal, hg2_signal, ida_signal
 from core.models.linear import linear_signal
 from core.units import Q_, Quantity
+
+# Qt draws every window of the suite off screen, so a run never opens one on the desktop. Nothing
+# above imports Qt, and every test module that does is collected after this file. The app runs its
+# own Fusion-based style on every platform, so only a test of the platform itself (the colour scheme
+# of macOS) needs the native plugin: QT_QPA_PLATFORM=cocoa uv run pytest <that test>.
+os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 # ---------------------------------------------------------------------------
 # True parameter values (ground truth for recovery tests)
@@ -388,3 +396,10 @@ def assert_within_tolerance(fitted, true, tolerance, param_name='parameter'):
     assert rel_error <= tolerance, (
         f'{param_name}: fitted={fitted_val:.4e}, true={true_val:.4e}, rel_error={rel_error:.1%} > tolerance={tolerance:.0%}'
     )
+
+
+def pytest_collection_modifyitems(config, items):
+    """Every test under tests/integration is slow: the default run leaves it out, uv run pytest -m '' runs it."""
+    for item in items:
+        if 'integration' in item.path.parts:
+            item.add_marker(pytest.mark.slow)

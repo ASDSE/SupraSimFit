@@ -37,7 +37,10 @@ graph = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-v --tb=short"
+addopts = "-ra --tb=short --strict-markers -m 'not slow'"
+markers = [
+    "slow: real fits and long runs, every test under tests/integration; run before merge with  uv run pytest -m ''",
+]
 
 [tool.ruff]
 target-version = "py313"
