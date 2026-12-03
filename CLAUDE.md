@@ -279,10 +279,13 @@ Format: `<type>: <subject>` — types: `feat`, `fix`, `refactor`, `chore`, `docs
 
 ## Pull Request Descriptions
 
-A PR description is written for a human reviewer, not as a changelog of the diff: about 10–15 lines under four headings.
-- **Why** — the user-visible or scientific problem, in 1–2 sentences (link the issue with `Closes #N`).
-- **What changed** — 3–5 bullets at the level of behaviour; the diff already shows the code.
-- **How to verify** — one command or one UI step.
+A PR description tells the reviewer the story of the change: the problem, the approach, and what to check.
+- **Why** — the user-visible or scientific problem (link the issue with `Closes #N`).
+- **What changed** — the approach, at the level of behaviour; the diff already shows the code.
+- **How to verify** — the command or UI step that shows it works.
 - **Anything to flag** — a tradeoff, a follow-up, a risk, or a screenshot for UI changes; only when real.
 
-It leaves out who found the problem (a review, audit, session or agent), what is still running or will be added later, file-by-file, test-by-test or seed-by-seed accounts, and tables unless a single result is the point of the PR. Evidence — validation numbers, deletion lists, long reasoning — goes in a PR comment or in a document the PR links.
+Three rules follow from it:
+- **A story, not a log.** It is as long as the story needs: a few lines for a small change, longer where the story is longer. Every sentence helps the reviewer understand or judge the change.
+- **What does not serve the reviewer stays out:** who found the problem (a review, audit, session or agent), what is still running or will be added later, and file-by-file, test-by-test or seed-by-seed accounts.
+- **Evidence goes beside it.** Validation numbers, deletion lists and long reasoning go in a PR comment or in a document the PR links; the description states what they show.
