@@ -35,6 +35,9 @@ states for them, and the interval of Ka is cut from the penalised profile
   the fixed-input interval at the same design effect.
 """
 
+import json
+from pathlib import Path
+
 import numpy as np
 import pytest
 from scipy.optimize import brentq, lsq_linear, minimize, minimize_scalar
@@ -584,8 +587,8 @@ def _vanishing(projection: Projection, inputs, key: str) -> tuple:
 
 
 def test_an_accepted_stretch_inside_one_search_cell_extends_the_interval_as_far_as_the_fixed_input_one():
-    """Dye-to-host DBA of the reference-agreement grid (K h0 of 0.1, twelve points, 1 % noise, seed 351), its fit
-    on the top of the Ka box.
+    """Dye-to-host DBA (K h0 of 0.1, twelve points, 1 % noise, a bound dye 116 times as bright as the free one), its
+    fit on the top of the Ka box. Stored as measured, since the interval engine, not the draw, is what it tests.
 
     The profile has a second minimum more than a decade below the stretch around the estimate: the plain F test
     accepts Ka from about 1.95×10⁴ to 2.66×10⁴ M⁻¹, a stretch that starts and ends between the search-grid nodes
@@ -593,8 +596,15 @@ def test_an_accepted_stretch_inside_one_search_cell_extends_the_interval_as_far_
     5.6×10⁵ and 10⁶ M⁻¹; read as the fixed-input interval reads it, the vanishing-σ interval holds every Ka the
     independent profile accepts.
     """
-    projection = _grid_projection('DBA_DtoH,K=0.1,n=12,noise=0.01', 351)
-    assay = projection.assay
+    stored = json.loads(
+        (Path(__file__).resolve().parents[1] / 'fixtures' / 'narrow_basin' / 'dba_dtoh_stretch.json').read_text()
+    )
+    conditions = {k: v if isinstance(v, str) else Q_(v, 'M') for k, v in stored['conditions'].items()}
+    signals = np.array(stored['signals'])
+    assay = ASSAY_CLASSES[AssayType.DBA_DtoH](
+        x_data=Q_(np.array(stored['titrant']), 'M'), y_data=Q_(signals.mean(axis=0), 'au'), **conditions
+    )
+    projection = Projection(assay, assay.get_default_bounds(), signals=signals.mean(axis=0)[np.newaxis, :])
     index = assay.parameter_keys.index('Ka_dye')
 
     def species_of(k: float) -> dict:
