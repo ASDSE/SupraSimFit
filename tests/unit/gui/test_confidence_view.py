@@ -103,15 +103,7 @@ def test_a_fit_with_no_binding_constant_says_there_is_nothing_to_profile(session
 
     view = session._confidence
     assert view.empty_state.sentence.text() == CF.NO_KA and view.header_host.isHidden() and not view.has_plot()
-
-
-def test_reading_this_plot_asks_for_the_help_at_ka_confidence(session):
-    opened: list[str] = []
-    session.help_requested.connect(opened.append)
-
-    session._confidence.guide_link.click()
-
-    assert opened == ['Ka confidence']
+    assert not view.no_fit.isHidden() and view.no_fit.text() == CF.NO_KA
 
 
 def test_the_card_reads_the_estimate_until_the_pointer_reads_another_ka(qapp, session, demo):
@@ -282,15 +274,6 @@ def test_the_enlarged_plots_give_the_canvas_back_when_no_plot_is_left(session, d
 
     _show(session, fit, profile)
     assert not view.header_host.isHidden() and not any(t.isChecked() for t in view.enlarge_tools)
-
-
-def test_the_notes_of_a_fit_with_no_binding_constant_say_so_not_that_there_is_no_fit(session):
-    from dataclasses import replace
-
-    _show(session, replace(result(), assay_type='DYE_ALONE', intervals={}, parameters={}))
-
-    view = session._confidence
-    assert not view.no_fit.isHidden() and view.no_fit.text() == CF.NO_KA
 
 
 def test_the_legend_names_the_shaded_interval_and_the_cut_off_of_the_one_reading(qapp, session, demo):

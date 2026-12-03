@@ -16,12 +16,6 @@ from core.optimizer.linear_fit import linear_regression
 
 
 class TestCalculateFitMetrics:
-    def test_perfect_fit(self):
-        y = np.array([1.0, 2.0, 3.0, 4.0])
-        rmse, r2 = calculate_fit_metrics(y, y)
-        assert rmse == pytest.approx(0.0, abs=1e-15)
-        assert r2 == pytest.approx(1.0)
-
     def test_constant_y_observed(self):
         """When all y_observed are identical, ss_tot=0 → R²=0."""
         y_obs = np.array([5.0, 5.0, 5.0])

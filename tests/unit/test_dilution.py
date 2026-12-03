@@ -234,17 +234,20 @@ def test_fixed_total_of_a_contained_species_is_the_entered_float():
     assert isinstance(assay.fixed_total('d0', _X), float)
 
 
-def test_fixed_total_with_a_stock_dilutes_elementwise():
-    assay = _ida(titrant_stock=Q_(_STOCK, 'M'))
-    np.testing.assert_array_equal(assay.fixed_total('h0', _X), 10e-6 * (1.0 - _X / _STOCK))
-    np.testing.assert_array_equal(assay.fixed_total('d0', _X), 5e-6 * (1.0 - _X / _STOCK))
+def test_fixed_total_with_a_stock_is_the_total_left_in_the_grown_volume():
+    """A fixed total is diluted by the volume added, on the grid it is asked for.
 
-
-def test_fixed_total_follows_the_grid_it_is_asked_for():
-    """A denser display grid dilutes on its own points, not on the data's."""
+    Volumes W of stock added to V0 give titrant ``x = c_T·W/(V0+W)`` and a fixed
+    total ``c·V0/(V0+W)``. The grid is denser than the data's, so a total read off
+    the data's own points would not match it.
+    """
     assay = _ida(titrant_stock=Q_(_STOCK, 'M'))
-    grid = np.linspace(0.0, 50e-6, 97)
-    np.testing.assert_array_equal(assay.fixed_total('h0', grid), 10e-6 * (1.0 - grid / _STOCK))
+    v0 = 2.0e-3
+    added = np.linspace(0.0, v0 / 9, 97)  # up to 10 % final dilution
+    grid = _STOCK * added / (v0 + added)
+
+    np.testing.assert_allclose(assay.fixed_total('h0', grid), 10e-6 * v0 / (v0 + added), rtol=1e-12)
+    np.testing.assert_allclose(assay.fixed_total('d0', grid), 5e-6 * v0 / (v0 + added), rtol=1e-12)
 
 
 # ---------------------------------------------------------------------------
@@ -259,20 +262,12 @@ def test_conditions_gain_nothing_without_a_stock(name):
 
 
 @pytest.mark.parametrize('name', ['IDA', 'GDA', 'DBA', 'HG2', 'H2G'])
-def test_conditions_gain_the_two_dilution_keys_with_a_stock(name):
-    build, keys = BUILDERS[name]
-    conditions = build(titrant_stock=Q_(_STOCK, 'M'), stock_contains=()).get_conditions()
-    assert set(conditions) == keys | {'titrant_stock', 'stock_contains'}
-    assert conditions['titrant_stock'] == Q_(_STOCK, 'M')
-    assert conditions['stock_contains'] == ()
-
-
-@pytest.mark.parametrize('name', ['IDA', 'GDA', 'DBA', 'HG2', 'H2G'])
 def test_assay_rebuilds_from_its_own_conditions(name):
     build, _ = BUILDERS[name]
     assay = build(titrant_stock=Q_(_STOCK, 'M'))
     rebuilt = type(assay)(x_data=assay.x_data, y_data=assay.y_data, **assay.get_conditions())
 
+    assert assay.get_conditions()['titrant_stock'] == Q_(_STOCK, 'M')
     assert rebuilt.get_conditions() == assay.get_conditions()
     np.testing.assert_array_equal(rebuilt.x_data.magnitude, assay.x_data.magnitude)
     np.testing.assert_array_equal(rebuilt.y_data.magnitude, assay.y_data.magnitude)

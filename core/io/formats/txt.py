@@ -1,4 +1,4 @@
-"""TXT format reader and writer for tab-separated measurement data.
+"""TXT format reader for tab-separated measurement data.
 
 File Format
 -----------
@@ -18,12 +18,11 @@ The reader detects repeated headers and assigns replica indices.
 """
 
 import re
-from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
 
-from core.io.registry import register_reader, register_writer
+from core.io.registry import register_reader
 
 _CONC_UNIT_COMMENT_RE = re.compile(r'concentration\s*=\s*([^\s,;]+)', re.IGNORECASE)
 
@@ -141,40 +140,5 @@ class TxtReader:
             return True  # Non-numeric = header row
 
 
-class TxtWriter:
-    """Writer for tab-separated fit results."""
-
-    extensions = ('.txt',)
-
-    def write(self, results: dict, path: Path) -> None:
-        """Write fit results as tab-separated text.
-
-        Parameters
-        ----------
-        results : dict
-            Fit results dictionary with keys like 'Ka_dye', 'I0', etc.
-        path : Path
-            Output file path.
-        """
-        lines = [
-            '# Fit Results',
-            f'# Generated: {datetime.now().isoformat()}',
-            '#',
-            'parameter\tvalue\tuncertainty',
-        ]
-
-        for key, value in results.items():
-            if key.endswith('_uncertainty'):
-                continue  # Skip uncertainty keys, they're paired
-            uncertainty = results.get(f'{key}_uncertainty', '')
-            if isinstance(value, float):
-                lines.append(f'{key}\t{value:.6e}\t{uncertainty}')
-            else:
-                lines.append(f'{key}\t{value}\t{uncertainty}')
-
-        path.write_text('\n'.join(lines))
-
-
 # Register on import
 register_reader(TxtReader)
-register_writer(TxtWriter)

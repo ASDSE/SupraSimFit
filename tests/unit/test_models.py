@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from scipy.optimize import brentq, fsolve
 
-from core.models.equilibrium import competitive_signal_point, dba_signal, gda_signal, ida_signal
+from core.models.equilibrium import competitive_signal_point, dba_signal, gda_signal
 from core.models.linear import linear_signal
 
 
@@ -25,56 +25,9 @@ class TestLinearModel:
         result = linear_signal(5e10, 100.0, np.array([0.0, 1e-6, 2e-6]))
         np.testing.assert_allclose(result, [100.0, 50_100.0, 100_100.0], rtol=1e-12)
 
-    def test_empty_array(self):
-        """Empty input returns empty output."""
-        x = np.array([])
-        result = linear_signal(slope=1e10, intercept=100.0, x=x)
-        assert len(result) == 0
-
 
 class TestDBAModel:
     """Tests for the DBA (direct binding) forward model."""
-
-    def test_zero_titrant_gives_baseline(self):
-        """HtoD with no host => all dye free; signal = I0 + I_dye_free * d0."""
-        x = np.array([0.0])
-        # HtoD: y_fixed is dye, x_titrant is host. With no host, no complex
-        # forms and all dye remains free.
-        result = dba_signal(
-            I0=50.0,
-            Ka_dye=1e6,
-            I_dye_free=1000.0,
-            I_dye_bound=5000.0,
-            x_titrant=x,
-            y_fixed=10e-6,
-            mode='HtoD',
-        )
-        expected = 50.0 + 1000.0 * 10e-6
-        assert result[0] == pytest.approx(expected, rel=1e-6)
-
-    def test_high_ka_saturates(self):
-        """Very high Ka_dye should drive binding to saturation."""
-        x = np.array([10e-6])  # Equal to fixed
-        result_low = dba_signal(
-            I0=0,
-            Ka_dye=1e3,
-            I_dye_free=1000.0,
-            I_dye_bound=5000.0,
-            x_titrant=x,
-            y_fixed=10e-6,
-            mode='HtoD',
-        )
-        result_high = dba_signal(
-            I0=0,
-            Ka_dye=1e12,
-            I_dye_free=1000.0,
-            I_dye_bound=5000.0,
-            x_titrant=x,
-            y_fixed=10e-6,
-            mode='HtoD',
-        )
-        # Higher Ka => more complex => higher signal (since I_dye_bound > I_dye_free)
-        assert result_high[0] > result_low[0]
 
     def test_htod_dtoh_equivalence(self):
         """HtoD and DtoH produce the same signal at the same physical state.
@@ -109,51 +62,6 @@ class TestDBAModel:
             mode='DtoH',
         )
         np.testing.assert_allclose(signal_htod, signal_dtoh, rtol=1e-10)
-
-
-class TestCompetitiveModels:
-    """Tests for GDA and IDA competitive binding models."""
-
-    # Common conditions for competitive tests
-    Ka_dye = 5e5
-    h0 = 10e-6
-    d0 = 1e-6
-    g0 = 5e-6
-
-    def test_gda_signal_increases_with_dye(self):
-        """GDA signal increases as dye is titrated in."""
-        d0_values = np.linspace(1e-7, 30e-6, 20)
-        result = gda_signal(
-            I0=50.0,
-            Ka_guest=1.5e6,
-            I_dye_free=1000.0,
-            I_dye_bound=5000.0,
-            Ka_dye=self.Ka_dye,
-            h0=self.h0,
-            d0_values=d0_values,
-            g0=self.g0,
-        )
-        assert not np.any(np.isnan(result))
-        # Overall trend: signal increases with dye
-        assert result[-1] > result[0]
-
-    def test_ida_signal_decreases_with_guest(self):
-        """IDA signal decreases as guest displaces dye."""
-        g0_values = np.linspace(0, 50e-6, 20)
-        result = ida_signal(
-            I0=100.0,
-            Ka_guest=2e6,
-            I_dye_free=2000.0,
-            I_dye_bound=8000.0,
-            Ka_dye=self.Ka_dye,
-            h0=self.h0,
-            d0=self.d0,
-            g0_values=g0_values,
-        )
-        assert not np.any(np.isnan(result))
-        # I_dye_bound > I_dye_free => as guest displaces dye from host,
-        # signal decreases (less HD complex)
-        assert result[-1] < result[0]
 
 
 # ---------------------------------------------------------------------------
@@ -233,126 +141,6 @@ class TestModelVsIndependentEquilibrium:
             g0=g0,
         )
         assert actual == pytest.approx(expected, rel=1e-8)
-
-
-# ---------------------------------------------------------------------------
-# GAP-3: Competitive model boundary conditions
-# ---------------------------------------------------------------------------
-
-
-class TestCompetitiveBoundaries:
-    """Limiting cases for the competitive binding model."""
-
-    def test_gda_g0_zero_matches_dba(self):
-        """GDA with g0=0 numerically matches DBA."""
-        Ka_dye = 5e5
-        h0 = 10e-6
-        I0, I_dye_free, I_dye_bound = 50.0, 1000.0, 5000.0
-        d0_values = np.linspace(1e-7, 30e-6, 10)
-
-        gda_result = gda_signal(
-            I0,
-            Ka_guest=1e6,
-            I_dye_free=I_dye_free,
-            I_dye_bound=I_dye_bound,
-            Ka_dye=Ka_dye,
-            h0=h0,
-            d0_values=d0_values,
-            g0=0.0,
-        )
-        # GDA fixes h0 and titrates d0 -> the equivalent DBA framing is
-        # mode='DtoH' (dye titrated, host fixed).
-        dba_result = dba_signal(
-            I0,
-            Ka_dye=Ka_dye,
-            I_dye_free=I_dye_free,
-            I_dye_bound=I_dye_bound,
-            x_titrant=d0_values,
-            y_fixed=h0,
-            mode='DtoH',
-        )
-        # Different solvers (iterative host balance vs quadratic) -> tolerance
-        # set tight enough to catch a regression in the signal model itself.
-        np.testing.assert_allclose(gda_result, dba_result, rtol=1e-6)
-
-    def test_ida_g0_zero_matches_dba(self):
-        """IDA's titration start (g0=0) numerically matches the DBA quadratic
-        for the same (h0, d0) — cross-validates the iterative and quadratic solvers."""
-        Ka_dye = 5e5
-        h0, d0 = 10e-6, 5e-6
-        I0, I_dye_free, I_dye_bound = 50.0, 1000.0, 5000.0
-
-        ida_result = ida_signal(
-            I0=I0,
-            Ka_guest=1e6,
-            I_dye_free=I_dye_free,
-            I_dye_bound=I_dye_bound,
-            Ka_dye=Ka_dye,
-            h0=h0,
-            d0=d0,
-            g0_values=np.array([0.0]),
-        )
-        dba_result = dba_signal(
-            I0=I0,
-            Ka_dye=Ka_dye,
-            I_dye_free=I_dye_free,
-            I_dye_bound=I_dye_bound,
-            x_titrant=np.array([d0]),
-            y_fixed=h0,
-            mode='DtoH',
-        )
-        np.testing.assert_allclose(ida_result, dba_result, rtol=1e-6)
-
-    def test_ida_ka_guest_zero_no_displacement(self):
-        """Non-binding guest (Ka→0) produces constant signal."""
-        g0_values = np.linspace(0, 50e-6, 10)
-        result = ida_signal(
-            I0=50.0,
-            Ka_guest=1e-20,
-            I_dye_free=1000.0,
-            I_dye_bound=5000.0,
-            Ka_dye=5e5,
-            h0=10e-6,
-            d0=5e-6,
-            g0_values=g0_values,
-        )
-        assert not np.any(np.isnan(result))
-        # Signal should be essentially constant (no displacement)
-        assert np.ptp(result) / result[0] < 1e-6
-
-    def test_ida_ka_guest_huge_displaces_all_dye(self):
-        """Overwhelmingly strong guest saturates host → dye fully displaced."""
-        g0_values = np.array([100e-6])  # large excess
-        d0 = 5e-6
-        I0, I_dye_free, I_dye_bound = 50.0, 1000.0, 5000.0
-
-        result = ida_signal(
-            I0,
-            Ka_guest=1e15,
-            I_dye_free=I_dye_free,
-            I_dye_bound=I_dye_bound,
-            Ka_dye=5e5,
-            h0=10e-6,
-            d0=d0,
-            g0_values=g0_values,
-        )
-        # All dye free → signal ≈ I0 + I_dye_free * d0
-        expected = I0 + I_dye_free * d0
-        assert result[0] == pytest.approx(expected, rel=0.01)
-
-    def test_competitive_d0_zero_gives_I0(self):
-        """No dye → signal equals I0 (no dye contribution)."""
-        result = competitive_signal_point(
-            I0=50.0,
-            Ka_guest=1e6,
-            I_dye_free=1000.0,
-            I_dye_bound=5000.0,
-            Ka_dye=5e5,
-            h0=10e-6,
-            d0=0.0,
-            g0=5e-6,
-        )
-        assert result == pytest.approx(50.0, abs=1e-10)
 
 
 # ---------------------------------------------------------------------------

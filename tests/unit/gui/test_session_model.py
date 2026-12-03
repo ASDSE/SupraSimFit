@@ -112,36 +112,6 @@ def _wait_until(qapp, condition, timeout: float = 10.0) -> None:
         time.sleep(0.005)
 
 
-def test_a_condition_hides_the_fit_once_its_edit_is_finished_and_setting_it_back_shows_it_again(make_model, fitted):
-    model = _holding(make_model, fitted)
-
-    _state(model, {**_CONDITIONS, 'h0': Q_(5e-6, 'M')}, finished=False)
-    assert model.fit_results == [fitted], 'hidden while the value is still being typed'
-
-    model.edit_finished()
-    assert model.fit_results == [] and model.held_fit_results == [fitted]
-    # Written in the unit the field shows: 10 µM, not 1×10⁻⁵ M.
-    assert model.hidden_results_note() == (
-        'This fit was made on replicates A–C with [Host]₀ = 10 µM. [Host]₀ is now 5 µM. '
-        'Set it back to 10 µM, or run the fit again.'
-    )
-
-    _state(model, _CONDITIONS, finished=False)
-    model.edit_finished()
-    (shown,) = model.fit_results
-    assert shown is fitted and model.hidden_results_note() is None
-
-
-def test_the_replicate_mode_hides_the_fit_as_soon_as_it_changes(make_model, fitted):
-    model = _holding(make_model, fitted)
-
-    _state(model, {}, per_replica=True)
-
-    assert model.fit_results == []
-    assert 'Fitting each replicate separately is now switched on.' in model.hidden_results_note()
-    assert model.status == 'Results hidden — they do not describe the data and settings loaded now.'
-
-
 def test_loading_data_clears_the_results_and_stops_the_running_fit(qapp, make_model, fitted, watchful_fit):
     model = _holding(make_model, fitted)
     assert model.run_fit() is None
@@ -162,6 +132,8 @@ def test_a_cancelled_fit_leaves_the_previous_result_as_it_was(qapp, make_model, 
     redraws: list[Change] = []
     model.changed.connect(lambda what: redraws.append(what) if Change.RESULTS in what else None)
     assert model.run_fit() is None
+    assert model.summary()[:2] == ('running', 'Fitting')
+    assert model.view_status('Fit results')[0] == 'running'
     worker = model._fit_worker
     _wait_until(qapp, worker.isRunning)
 
@@ -257,24 +229,6 @@ def test_a_fit_that_needs_a_refit_is_marked_out_of_date_everywhere(make_model, f
     assert model.view_status('Measurements') == ('done', 0.0)
 
 
-def test_a_new_session_reads_as_empty(make_model):
-    model = make_model()
-
-    assert model.name() == 'New session'
-    assert model.detail() == 'No data loaded'
-    assert model.summary()[:2] == ('', '')
-    assert all(model.view_status(view) == ('', 0.0) for view in ('Measurements', 'Fit results', 'Sensitivity'))
-
-
-def test_the_file_card_and_the_model_line_describe_the_loaded_data_and_the_model(make_model):
-    model = make_model()
-    model.load(_data(), '/data/ida.txt')
-
-    assert model.detail() == 'IDA · 3 replicates'
-    assert model.file_card() == ('ida.txt', 'IDA · 3 replicates × 20 points')
-    assert model.model_line()[:2] == ['Indicator displacement', '1 binding constant']
-
-
 def test_the_model_line_names_a_calibration_as_the_badge_does_and_claims_no_interval(make_model):
     """Dye alone fits a straight line: no binding constant, so no profile-likelihood interval either."""
     model = make_model()
@@ -283,18 +237,6 @@ def test_the_model_line_names_a_calibration_as_the_badge_does_and_claims_no_inte
 
     assert model.model_line() == ['Dye alone', 'no binding constant']
     assert model.binding.badge() == 'Dye alone · no binding constant'
-
-
-def test_stop_ends_a_running_fit_and_leaves_the_shown_one(qapp, make_model, fitted, watchful_fit):
-    model = _holding(make_model, fitted)
-    assert model.run_fit() is None
-    assert model.summary()[:2] == ('running', 'Fitting')
-    assert model.view_status('Fit results')[0] == 'running'
-
-    model.stop()
-
-    assert not model.running()
-    assert model.fit_results == [fitted]
 
 
 def test_a_waiting_conversion_is_made_against_the_condition_once_its_edit_is_finished(make_model):

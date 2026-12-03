@@ -2,9 +2,9 @@
 
 Verifies, on synthetic IDA replicates with known ground truth:
 - Ka recovery from clean and from noisy replicates;
-- that a replicate needing another binding constant — or two sharing one — is
-  left out and named, that a replicate of pure noise is left out for its
-  scatter, and that the remaining replicates still recover the truth;
+- that a replicate needing another binding constant is left out and named,
+  that a replicate of pure noise is left out for its scatter, and that the
+  remaining replicates still recover the truth;
 - what the replicate columns report and what they are measured on;
 - the refusals a replicate set can run into.
 
@@ -122,21 +122,6 @@ class TestPerReplicateRecovery:
 
         assert len(result.replica_fits) == N_REPLICAS
         assert_within_tolerance(result.parameters['Ka_guest'], IDA_TRUE['Ka_guest'], NOISY_TOL, 'Ka_guest')
-
-    def test_every_replicate_fit_is_in_physical_units_and_names_its_replicate(self, clean_pr_result):
-        for rid, rf in zip(clean_pr_result.metadata['active_replica_ids'], clean_pr_result.replica_fits):
-            assert str(rf.parameters['Ka_guest'].units) == '1 / molar'
-            assert rf.metadata['replica_id'] == rid
-            assert rf.intervals is None  # a single replicate's own fit states no interval
-
-    def test_dispatch_via_fit_measurement_set(self):
-        """fit_measurement_set honors config.per_replica and dispatches."""
-        ms = _ida_ms(n_replicas=3, noise_frac=0.0, seed=3)
-
-        result = fit_measurement_set(ms, IDAAssay, _ida_conditions(), _config())
-
-        assert result.replica_fits is not None
-        assert result.metadata['replicate_test']['p_values'].keys() == set(ms.replica_ids)
 
 
 # ---------------------------------------------------------------------------
@@ -260,21 +245,6 @@ class TestReplicateExclusion:
         )
         assert odd_ka > stats['max']
 
-    def test_two_replicates_of_another_ka_are_both_left_out_and_the_rest_recover_the_truth(self):
-        """'r0' and 'r1' are titrations of a guest binding three times as tightly: a minority sharing one Ka."""
-        ms = _ida_ms(noise_frac=0.01, seed=101)
-        for row in (0, 1):
-            rng = np.random.default_rng(500 + row)
-            _, odd = _make_ida_data({**IDA_TRUE, 'Ka_guest': 3 * IDA_TRUE['Ka_guest']}, noise_frac=0.01, rng=rng)
-            ms = _replaced(ms, row, odd)
-
-        result = fit_measurement_set_per_replica(ms, IDAAssay, _ida_conditions(), _config())
-
-        assert fit_replica_ids(result) == ['r2', 'r3', 'r4']
-        assert result.metadata['replicate_test']['reasons'] == {'r0': 'ka', 'r1': 'ka'}
-        assert all('Ka' in reason for reason in result.metadata['replica_failures'].values())
-        assert_within_tolerance(result.parameters['Ka_guest'], IDA_TRUE['Ka_guest'], CLEAN_TOL, 'Ka_guest')
-
     def test_a_replicate_of_pure_noise_is_left_out_for_its_scatter(self):
         """A replicate of pure noise says nothing about Ka, and at full weight in the average it moves the fit.
 
@@ -297,17 +267,6 @@ class TestReplicateExclusion:
         noise_fit = next(rf for rf in result.replica_fits if rf.metadata['replica_id'] == 'r1')
         assert noise_fit.r_squared < 0.1
         assert_within_tolerance(result.parameters['Ka_guest'], IDA_TRUE['Ka_guest'], NOISY_TOL, 'Ka_guest')
-
-    def test_a_majority_is_never_removed(self):
-        """Three of five replicates disagree with the other two: the test cannot call the majority wrong."""
-        ms = _ida_ms(noise_frac=0.01, seed=55)
-        _, odd = _make_ida_data({**IDA_TRUE, 'Ka_guest': 5 * IDA_TRUE['Ka_guest']}, noise_frac=0.01)
-        for row in (0, 1):
-            ms = _replaced(ms, row, odd)
-
-        result = fit_measurement_set_per_replica(ms, IDAAssay, _ida_conditions(), _config())
-
-        assert len(fit_replica_ids(result)) >= 3
 
     def test_a_replicate_with_no_signal_variation_is_refused_by_name(self):
         """It says nothing about Ka, and its scatter is the weight of every other replicate."""

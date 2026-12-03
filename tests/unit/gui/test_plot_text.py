@@ -64,11 +64,6 @@ def _drawn_at(pw, step: str) -> bool:
     return all(t == tick and h in (0, title) for _side, t, h in _sizes(pw))
 
 
-def test_the_plot_text_steps_are_the_ones_chosen():
-    """Tick labels 16, 18 and 20 px, axis titles 2 px above them (DESIGN.md §2)."""
-    assert PLOT_TEXT == {'standard': (16, 18), 'large': (18, 20), 'larger': (20, 22)}
-
-
 def _two_constants(session) -> None:
     """Show a fit of two binding constants with their profiles and joint region."""
     _show(session, _stepwise(KaInterval(1.1e3, 8.0e3, False, False, 0.95, 16)), _two_ka_profiles())

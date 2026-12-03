@@ -115,11 +115,17 @@ def test_every_empty_view_offers_load_data_and_the_demo_and_draws_no_bare_axes(q
         assert axes == [], f'{view} draws an empty plot in an empty session'
 
 
-def test_the_demo_action_loads_and_fits_in_the_same_session(qapp, window, watchful_fit):
+@pytest.mark.parametrize('trigger', ['empty state', 'Load data menu'])
+def test_the_demo_action_loads_and_fits_in_the_same_session(qapp, window, monkeypatch, watchful_fit, trigger):
     session = window.active_session()
-    page = _on_screen(qapp, window, 'Ka confidence')
-
-    _button(page, DEMO).click()
+    if trigger == 'empty state':
+        _button(_on_screen(qapp, window, 'Ka confidence'), DEMO).click()
+    else:
+        menus = []
+        monkeypatch.setattr(window, '_show_menu', lambda menu, button: menus.append(menu))
+        window._open_load_menu()
+        (demo,) = [a for a in menus[0].actions_ if a is not None and a.text() == 'Open demo data (IDA)']
+        demo.trigger()
 
     assert window._sessions == [session]
     assert session.model.measurement_set is not None
@@ -160,19 +166,6 @@ def test_no_view_says_there_is_no_analysis_while_it_runs(qapp, window, watchful_
 
     text = _texts(_on_screen(qapp, window, 'Sensitivity'))
     assert 'No run' not in text and 'No analysis' not in text, text
-
-
-def test_load_data_offers_the_demo_and_fills_the_empty_session_on_screen(qapp, window, monkeypatch, watchful_fit):
-    menus = []
-    monkeypatch.setattr(window, '_show_menu', lambda menu, button: menus.append(menu))
-    session = window.active_session()
-
-    window._open_load_menu()
-    (demo,) = [a for a in menus[0].actions_ if a is not None and a.text() == 'Open demo data (IDA)']
-    demo.trigger()
-
-    assert window._sessions == [session]
-    assert session.model.measurement_set is not None and session.model.fit_running()
 
 
 def test_export_several_offers_no_folder_of_the_bundled_examples(qapp, window, monkeypatch, tmp_path):

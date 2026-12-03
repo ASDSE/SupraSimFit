@@ -13,11 +13,10 @@ Register format-specific sniffers *before* generic fallbacks at import time.
 from pathlib import Path
 from typing import Dict, List, Type
 
-from core.io.base import MeasurementReader, ResultWriter
+from core.io.base import MeasurementReader
 
 # Extension → ordered list of candidate readers; first matching sniffer wins.
 READERS: Dict[str, List[Type[MeasurementReader]]] = {}
-WRITERS: Dict[str, Type[ResultWriter]] = {}
 
 
 def register_reader(reader_cls: Type[MeasurementReader]) -> Type[MeasurementReader]:
@@ -32,13 +31,6 @@ def register_reader(reader_cls: Type[MeasurementReader]) -> Type[MeasurementRead
         if reader_cls not in candidates:
             candidates.append(reader_cls)
     return reader_cls
-
-
-def register_writer(writer_cls: Type[ResultWriter]) -> Type[ResultWriter]:
-    """Register a writer class for its supported extensions."""
-    for ext in writer_cls.extensions:
-        WRITERS[ext.lower()] = writer_cls
-    return writer_cls
 
 
 def get_reader(path: Path) -> MeasurementReader:
@@ -68,12 +60,4 @@ def get_reader(path: Path) -> MeasurementReader:
     raise ValueError(f"No registered reader accepted '{path.name}'. Tried (in order): {names}.")
 
 
-def get_writer(path: Path) -> ResultWriter:
-    """Get a writer instance for the given file path."""
-    ext = path.suffix.lower()
-    if ext not in WRITERS:
-        raise ValueError(f"No writer for '{ext}'. Supported: {sorted(WRITERS)}")
-    return WRITERS[ext]()
-
-
-__all__ = ['register_reader', 'register_writer', 'get_reader', 'get_writer']
+__all__ = ['register_reader', 'get_reader']

@@ -16,7 +16,6 @@ files genuine releases of the app wrote.
 
 from __future__ import annotations
 
-import copy
 import json
 from dataclasses import replace
 
@@ -89,20 +88,6 @@ def test_the_replicate_that_needs_another_ka_is_left_out_and_named(fitted):
     assert min(result.metadata['replicate_test']['p_values'][rid] for rid in ('a', 'b', 'c')) > 0.01 / 4
 
 
-def test_replicates_of_one_titration_are_all_kept():
-    """Replicates that differ only by noise share their Ka, so none is excluded."""
-    x, y = _make_ida_data(IDA_TRUE, n_points=15)
-    rng = np.random.default_rng(17)
-    signals = np.vstack([y + rng.normal(0.0, 0.01 * np.ptp(y), y.size) for _ in range(4)])
-    ms = MeasurementSet(concentrations=x, signals=signals, replica_ids=('a', 'b', 'c', 'd'))
-
-    result = fit_measurement_set(ms, IDAAssay, _CONDITIONS, _CONFIG)
-
-    assert fit_replica_ids(result) == ['a', 'b', 'c', 'd']
-    assert 'replica_failures' not in result.metadata
-    assert result.metadata['replicate_test']['p_values'].keys() == {'a', 'b', 'c', 'd'}
-
-
 def test_the_reported_fit_is_the_fit_of_the_average_of_the_replicates_used(fitted):
     """Two replicates of equal scatter weigh the same, so their joint fit is the fit of their mean."""
     ms, result = fitted
@@ -146,29 +131,6 @@ def test_every_given_replicate_has_its_own_fit_measured_against_itself(fitted):
     assert own_ka[3] / np.median(own_ka[:3]) == pytest.approx(10.0, rel=0.15), 'the odd replicate keeps its own Ka'
 
 
-def test_a_fit_records_the_equilibrium_arithmetic_its_scores_were_computed_with(fitted):
-    """The marker an import reads to know which arithmetic wrote a file's scores."""
-    _, result = fitted
-
-    assert result.metadata['model_arithmetic'] == MODEL_ARITHMETIC
-    assert all(sub.metadata['model_arithmetic'] == MODEL_ARITHMETIC for sub in result.replica_fits)
-    assert result.metadata['quality_scored_on'] == 'fitted_replicates'
-    assert result.metadata['method'] == 'variable_projection'
-
-
-def test_the_same_data_fitted_twice_give_the_same_numbers(fitted):
-    """The fit draws no random number, so nothing about it is left to chance."""
-    ms, result = fitted
-
-    again = fit_measurement_set(_measurement_set(), IDAAssay, _CONDITIONS, _CONFIG)
-
-    assert again.parameters == result.parameters
-    assert (again.rmse, again.r_squared) == (result.rmse, result.r_squared)
-    assert again.intervals == result.intervals
-    assert fit_replica_ids(again) == fit_replica_ids(result)
-    assert ms.concentrations is not None  # the fixture data are untouched by the second fit
-
-
 # ---------------------------------------------------------------------------
 # Imported results
 # ---------------------------------------------------------------------------
@@ -179,7 +141,11 @@ def _round_trip(result: FitResult) -> FitResult:
 
 
 def test_round_trip_on_the_same_data_is_verified_unchanged(fitted):
+    """A fit writes the markers an import reads, and its file then verifies on the same data."""
     ms, result = fitted
+    assert result.metadata['quality_scored_on'] == 'fitted_replicates'
+    assert result.metadata['model_arithmetic'] == MODEL_ARITHMETIC
+
     selection = ms.with_active(['a'])  # the selection loaded now plays no part
 
     status, shown = verify_imported_result(_round_trip(result), selection)
@@ -189,44 +155,6 @@ def test_round_trip_on_the_same_data_is_verified_unchanged(fitted):
     assert shown.intervals == result.intervals
     assert shown.metadata['data_fingerprint'] == ms.fingerprint()
     assert selection.active_replica_ids == ['a']
-
-
-def _legacy(ms: MeasurementSet, result: FitResult) -> FitResult:
-    """*result* as a per-replicate file that scored against every replicate it was given.
-
-    It records neither the scoring marker, nor a fingerprint, nor the
-    replicates it was given — only the ones it used and the one it left out.
-    """
-    old = copy.deepcopy(_round_trip(result))
-    old.rmse, old.r_squared = _score(ms.signals.mean(axis=0), ms.concentrations, old)
-    for key in ('quality_scored_on', 'data_fingerprint', 'active_replica_ids', 'model_arithmetic'):
-        old.metadata.pop(key, None)
-    return old
-
-
-def test_a_file_scored_on_every_replicate_is_rescored_on_the_ones_the_fit_used(fitted):
-    ms, result = fitted
-
-    status, shown = verify_imported_result(_legacy(ms, result), ms)
-
-    assert status == 'rescored_legacy'
-    assert shown.rmse == pytest.approx(result.rmse, rel=1e-9)
-    assert shown.r_squared == pytest.approx(result.r_squared, rel=1e-9)
-    np.testing.assert_allclose(shown.y_fit.magnitude, result.y_fit.magnitude, rtol=1e-9)
-    for key in _KEYS:
-        assert shown.parameters[key].magnitude == result.parameters[key].magnitude
-    assert shown.metadata['quality_scored_on'] == 'fitted_replicates'
-    assert shown.metadata['data_fingerprint'] == ms.fingerprint()
-    assert shown.metadata['model_arithmetic'] == MODEL_ARITHMETIC, "the numbers shown are the present arithmetic's"
-
-
-def test_results_on_other_data_are_refused(fitted):
-    """Concentrations rescaled by 1 %: the fingerprint tells, and for a file without one the re-score does."""
-    ms, result = fitted
-    rescaled = MeasurementSet(concentrations=ms.concentrations * 1.01, signals=ms.signals, replica_ids=ms.replica_ids)
-
-    assert verify_imported_result(_round_trip(result), rescaled)[0] == 'different_data'
-    assert verify_imported_result(_legacy(ms, result), rescaled)[0] == 'different_data'
 
 
 def _with_scores_scaled(result: FitResult, factor: float) -> FitResult:

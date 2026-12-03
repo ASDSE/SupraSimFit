@@ -59,6 +59,7 @@ def test_the_rows_follow_the_model_chosen(qapp, session):
         'Host–guest 2:1 (H₂G)',
     ]
     assert view.stock_section.isVisibleTo(view.canvas) and not view._contains
+    assert view.dye_alone.isVisibleTo(view.canvas), 'a model with a dye offers its calibration'
 
     state_binding(session, assay_type=AssayType.DYE_ALONE)
     qapp.processEvents()
@@ -188,15 +189,6 @@ def test_each_bound_field_is_named_with_the_glossary_name_and_its_unit(qapp, ses
     assert names[:2] == ['Lower bound of Kₐ guest (M⁻¹)', 'Upper bound of Kₐ guest (M⁻¹)']
     named = [name.split(' bound of ')[1].split(' (')[0] for name in names[::2]]
     assert named == ['Kₐ guest', 'I₀', 'I_D', 'I_HD']
-
-
-def test_the_dye_alone_command_is_offered_only_for_a_model_with_a_dye(qapp, session):
-    """A dye-only calibration measures the dye; a stepwise host–guest model has none to bound."""
-    view = session._binding
-    state_binding(session, assay_type=AssayType.IDA)
-    assert view.dye_alone.isVisibleTo(view.canvas)
-    state_binding(session, assay_type=AssayType.DBA_HG2)
-    assert not view.dye_alone.isVisibleTo(view.canvas)
 
 
 def test_the_replicate_control_and_the_fit_setting_agree_both_ways(qapp, session):

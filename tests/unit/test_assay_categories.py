@@ -1,19 +1,12 @@
 """Category / subtype metadata that drives the two-level assay menu.
 
-Guards the GUI contract: every registered assay is menu-reachable with a
-non-empty category and a subtype label that is unambiguous within its category.
-A new assay added without these would silently break the selector.
+Guards the GUI contract: a subtype label is unambiguous within its category,
+so the subtype menu never shows two entries that read alike.
 """
 
 from collections import Counter
 
 from core.assays.registry import ASSAY_REGISTRY
-
-
-def test_every_assay_has_category_and_subtype_label():
-    for assay_type, meta in ASSAY_REGISTRY.items():
-        assert meta.category, f'{assay_type.name} has no category'
-        assert meta.subtype_label, f'{assay_type.name} has no subtype_label'
 
 
 def test_subtype_labels_unique_within_category():

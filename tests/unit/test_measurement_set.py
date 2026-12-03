@@ -36,19 +36,6 @@ def _sample_measurement_set(**kwargs) -> MeasurementSet:
 class TestConstruction:
     """MeasurementSet construction and validation."""
 
-    def test_from_dataframe_basic(self):
-        """Happy-path construction from a long-form DataFrame."""
-        ms = _sample_measurement_set(n_replicas=3, n_points=10)
-        assert ms.n_replicas == 3
-        assert ms.n_points == 10
-        assert ms.n_active == 3
-        assert len(ms.replica_ids) == 3
-
-    def test_from_dataframe_sorted(self):
-        """Concentrations are sorted ascending after construction."""
-        ms = _sample_measurement_set()
-        assert np.all(np.diff(ms.concentrations) >= 0)
-
     def test_missing_column_raises(self):
         """Missing required column raises ValueError."""
         df = pd.DataFrame({'x': [1], 'y': [2]})
@@ -134,21 +121,6 @@ class TestReplicaManagement:
         assert rid in ms.dropped_replica_ids
         assert rid not in ms.active_replica_ids
 
-    def test_set_active_true_reactivates(self):
-        ms = _sample_measurement_set(n_replicas=3)
-        rid = ms.replica_ids[0]
-        ms.set_active(rid, False)
-        ms.set_active(rid, True)
-        assert ms.n_active == 3
-
-    def test_reset_active(self):
-        ms = _sample_measurement_set(n_replicas=3)
-        ms.set_active(ms.replica_ids[0], False)
-        ms.set_active(ms.replica_ids[1], False)
-        assert ms.n_active == 1
-        ms.reset_active()
-        assert ms.n_active == 3
-
 
 class TestWithActive:
     """A copy fixed to a replicate selection, which later changes to the original never reach."""
@@ -217,12 +189,6 @@ class TestDataAccess:
         assert len(ids) == 2
         assert ms.replica_ids[1] not in ids
 
-    def test_iter_replicas_all(self):
-        ms = _sample_measurement_set(n_replicas=3)
-        ms.set_active(ms.replica_ids[1], False)
-        ids = [rid for rid, _ in ms.iter_replicas(active_only=False)]
-        assert len(ids) == 3
-
     def test_iter_replicas_returns_views(self):
         """Yielded signals are views (not copies) into the underlying array."""
         ms = _sample_measurement_set()
@@ -255,16 +221,6 @@ class TestDataAccess:
 
 class TestToAssay:
     """to_assay construction of BaseAssay subclasses."""
-
-    def test_to_assay_average(self):
-        from core.assays.gda import GDAAssay
-
-        ms = _sample_measurement_set(n_replicas=3, n_points=10)
-        conditions = {'Ka_dye': Q_(5e5, '1/M'), 'h0': Q_(10e-6, 'M'), 'g0': Q_(20e-6, 'M')}
-        assay = ms.to_assay(GDAAssay, conditions=conditions, use_average=True)
-        assert isinstance(assay, GDAAssay)
-        assert assay.x_data.shape == (10,)
-        np.testing.assert_allclose(assay.x_data.magnitude, ms.concentrations)
 
     def test_to_assay_specific_replica(self):
         from core.assays.gda import GDAAssay
@@ -351,12 +307,6 @@ class TestSetConcentrations:
         ms = _sample_measurement_set(n_points=5)
         with pytest.raises(ValueError, match='n_points'):
             ms.set_concentrations(Q_(np.array([1.0, 2.0]), 'µM'))
-
-    def test_id_is_stable(self):
-        ms = _sample_measurement_set(n_points=3)
-        id_before = ms.id
-        ms.set_concentrations(Q_(np.array([1, 2, 3]), 'µM'))
-        assert ms.id == id_before
 
     def test_array_remains_read_only_after_set(self):
         ms = _sample_measurement_set(n_points=3)

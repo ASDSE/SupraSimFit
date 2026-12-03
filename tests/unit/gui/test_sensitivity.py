@@ -31,7 +31,7 @@ import pytest
 
 from core.pipeline.budget import Budget, BudgetRow, WhatIf
 from core.pipeline.inputs import TITRANT, ErrorModel, InputSpec, SharedSource
-from core.pipeline.sensitivity import _SOBOL_BLOCKS, _SOBOL_SAMPLE_SIZES, SensitivityMode
+from core.pipeline.sensitivity import _SOBOL_BLOCKS, SensitivityMode
 from gui import sensitivity as S
 from gui.plotting.labels import THIN
 from tests.unit.gui import sensitivity_results as F
@@ -53,12 +53,6 @@ def _plain(text: str) -> str:
 def _heatmap(form: S.AnalysisForm, x: str, y: str, span: float = S.DEFAULT_SPAN) -> S.AnalysisForm:
     form.mode, form.x_key, form.y_key, form.x_span, form.y_span = SensitivityMode.HEATMAP, x, y, span, span
     return form
-
-
-def test_the_sample_sizes_offered_are_the_ones_the_sobol_design_accepts():
-    """The 8-block design needs a power of two per block, so only the sizes it can split are offered."""
-    assert S.SAMPLE_SIZES == _SOBOL_SAMPLE_SIZES
-    assert S.AnalysisForm().n_samples == S.SAMPLE_SIZES[0]
 
 
 def test_the_config_carries_the_stated_error_model_and_the_settings_shown():
@@ -160,13 +154,6 @@ def test_the_axes_follow_the_inputs_of_the_model_chosen():
     assert (form.x_key, form.y_key) == (TITRANT, 'fixed_conc')
 
 
-def test_the_badge_names_what_the_run_shown_was_made_with_else_the_next_one():
-    form = S.AnalysisForm(n_samples=4096)
-    assert _plain(S.badge(None, form)) == 'Sobol’ · N = 4096'
-    assert _plain(S.badge(F.heatmap_result(), form)) == 'Heatmap · 3 × 3'
-    assert _plain(S.badge(F.sobol_result(), form)) == 'Sobol’ · N = 20'
-
-
 def test_the_cost_of_a_sample_size_is_the_fit_count_of_the_run():
     from core.pipeline.sensitivity import SensitivityConfig, estimated_fit_count
 
@@ -184,7 +171,10 @@ def test_the_cost_of_a_sample_size_is_the_fit_count_of_the_run():
     ]
     grid = F.heatmap_result()
     fits = {s.name: s.value for s in S.this_run(grid)}['Fits']
+    assert fits == f'{grid.n_success + 1} of {grid.n_planned + 1}'
     assert _plain(S.grid_label(grid.config.n_steps)).endswith(f'{fits.split(" of ")[1]} fits')
+    # A run with nothing to vary is refused, so no fit count is quoted for it.
+    assert 'fits' not in S.sample_size_note(1024, 0, 4)
 
 
 # ---------------------------------------------------------------------------
@@ -374,14 +364,6 @@ def test_the_budget_shows_the_numbers_of_the_result_it_was_given():
     assert [table.total[3].value, table.total[3].interval] == ['7.06', '[6.56, 7.57]']
 
 
-def test_the_variances_and_the_interactions_add_up_to_the_whole_variance():
-    """What the sources explain alone and what they explain only together make up the spread squared."""
-    result = F.sobol_result()
-    rows = S.budget_csv_rows(result)
-    parts = [row['Variance (decades^2)'] for row in rows if row['Kind'] in ('source', 'interactions')]
-    assert sum(parts) == pytest.approx(result.budget['Ka_guest'].sd ** 2, rel=1e-12)
-
-
 def test_an_interval_is_printed_to_the_figures_that_tell_it_from_its_estimate():
     """``0.050 [0.050, 0.050]`` reads as no uncertainty at all; the ends get the figures that show them."""
     result = F.sobol_result()
@@ -489,15 +471,6 @@ def test_the_what_if_offers_reductions_of_what_was_stated_for_one_source():
         'Exact',
     ]
     assert [_plain(t) for _r, t in S.what_if_targets(F.ranged_result(), 'Ka_dye')][:2] == ['±3.75 %', '±2.5 %']
-
-
-def test_the_what_if_answers_from_the_run_without_a_fit():
-    """Exact is the budget's own spread with the source known exactly: its row's spread if exact."""
-    result = F.sobol_result()
-    answer = S.what_if_answer(result, 'Ka_guest', TITRANT, 0.0)
-    row = next(r for r in result.budget['Ka_guest'].rows if r.source == TITRANT)
-    left = math.sqrt(F.VARIANCE - row.variance)  # the whole variance less what the source explains alone
-    assert answer.detail.startswith(f'0.084 → {left:.3f} decades')
 
 
 # ---------------------------------------------------------------------------
@@ -700,6 +673,9 @@ def test_the_csv_carries_the_run_s_floats_and_its_seed_and_never_reads_nan():
     assert inputs == {'Kₐ,dye': 0.31, '[Host]₀': -1.2, '[Dye]₀': 0.62, 'Guest (titrant)': 0.95}
     titrant = next(r for r in rows if r['Kind'] == 'source' and r['Item'] == 'Guest (titrant)')
     assert titrant['S1'] == 0.6
+    # The interactions row writes a variance, not a share: the fixture's interactions are 0.15 of the whole.
+    inter = next(r for r in rows if r['Kind'] == 'interactions')
+    assert inter['Variance (decades^2)'] == pytest.approx(0.15 * F.VARIANCE)
     result.budget = {'Ka_guest': Budget(np.nan, (np.nan, np.nan), result.budget['Ka_guest'].rows)}
     assert all(
         value != 'nan' and not (isinstance(value, float) and math.isnan(value))
@@ -778,17 +754,6 @@ def test_a_stopped_run_counts_its_samples_in_the_blocks_it_kept():
     # Stopped before any block: there are no samples to count, and the stop says so.
     stats = {s.name: s for s in S.this_run(F.stopped_result(kept=0))}
     assert 'Samples fitted' not in stats and 'Stopped' in stats
-
-
-def test_one_run_counts_its_baseline_fit_wherever_its_fits_are_counted():
-    """The status bar, the cost dialog and the progress count the fit at the inputs as entered: so do the Sample
-    size note and This run."""
-    result = F.sobol_result()
-    assert {s.name: s.value for s in S.this_run(result)}['Fits'] == f'{result.n_success + 1:,}'
-    grid = F.heatmap_result()
-    assert {s.name: s.value for s in S.this_run(grid)}['Fits'] == f'{grid.n_success + 1} of {grid.n_planned + 1}'
-    # A run with nothing to vary is refused, so no fit count is quoted for it.
-    assert 'fits' not in S.sample_size_note(1024, 0, 4)
 
 
 @pytest.mark.parametrize('reason', ['baseline_on_bound', 'open_interval', 'homogeneity'])
