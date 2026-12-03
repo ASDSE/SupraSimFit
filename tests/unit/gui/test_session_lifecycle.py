@@ -112,6 +112,14 @@ def _session(make_session):
     return session
 
 
+def _fit_session(make_session):
+    """A session on the bundled IDA dataset with every input exact: its fit and Ka profile take a fraction of a second."""
+    session = make_session()
+    state_binding(session, assay_type=AssayType.IDA, per_replica=False)
+    session.model.load_files([str(_IDA_DATA)])
+    return session
+
+
 def _load(session) -> None:
     state_binding(session, assay_type=AssayType.IDA)
     session.model.load_files([str(_IDA_DATA)])
@@ -429,7 +437,7 @@ def test_a_fit_and_an_analysis_never_run_at_the_same_time(
 
 def test_a_finished_fit_leaves_neither_its_worker_nor_its_profile_worker_behind(qapp, dialogs, make_session):
     """The fit and the Ka profile it starts are deleted once they end, not kept until the tab closes."""
-    session = _session(make_session)
+    session = _fit_session(make_session)
 
     session.run_fit()
     fit_worker = session.model._fit_worker
@@ -458,7 +466,7 @@ def test_a_second_fit_does_not_leave_the_first_fits_profile_running(qapp, dialog
             time.sleep(0.005)
 
     monkeypatch.setattr(workers.ProfileWorker, 'run', watch)
-    session = _session(make_session)
+    session = _fit_session(make_session)
 
     session.run_fit()
     _wait_until(qapp, lambda: len(started) == 1)
@@ -490,7 +498,7 @@ def test_loading_other_data_discards_the_ka_profile_still_computed_for_the_old_f
             time.sleep(0.005)
 
     monkeypatch.setattr(workers.ProfileWorker, 'run', watch)
-    session = _session(make_session)
+    session = _fit_session(make_session)
 
     session.run_fit()
     _wait_until(qapp, lambda: len(started) == 1)
