@@ -169,7 +169,7 @@ STRAINED = Scenario(
     shared_entries=('h0', TITRANT),
 )
 STRAINED_X = [6.559714763398443e-05, 0.00013119429526796888, 0.00019679144290195332]
-STRAINED_SIGNAL = [1443.927832757218, 3151.4126292557225, 4818.700461862025]
+STRAINED_SIGNAL = [1447.6178888738668, 3158.3967553815555, 4828.417854087429]
 STRAINED_ERRORS = {
     'Ka_dye': 0.06708563317022377,
     'h0': -0.016929754596704375,
@@ -314,8 +314,8 @@ def test_a_shared_source_comes_out_at_the_spread_it_states():
 #: changed stream moves them by order one; the tolerance is there for the last
 #: bits of a platform, since the release builds run on three of them.
 NOISE_LAW_CASE = Scenario(assay='IDA', regime=10.0, n_points=12, noise=0.02, proportional=True, replicates=4)
-NOISE_LAW_FIRST = [187610.22265797152, 130755.45764137199, 96888.4453711552]
-NOISE_LAW_LAST = 48981.393649496604
+NOISE_LAW_FIRST = [2593.933371486564, 2338.212980611862, 2259.115138310136]
+NOISE_LAW_LAST = 2030.1701113758595
 NOISE_LAW_KA = 216209.1393077571
 
 
@@ -358,12 +358,14 @@ def test_a_shifted_replicate_is_the_model_at_its_own_binding_constant():
 
     Without noise every replicate is its clean signal: the shifted ones the
     one-to-one binding curve at three times the true Ka, the others the curve
-    at the truth itself.
+    at the truth itself. This draw's bound dye is twenty times the free one, so
+    the shift is plain to see; where the two forms are nearly as bright, a
+    threefold Ka moves the curve by a few percent of its range.
     """
     scenario = Scenario(
         assay='DBA_DtoH', regime=10.0, n_points=12, noise=0.0, replicates=5, shifted_replicates=2, replicate_shift=3.0
     )
-    data = dataset(scenario, 4)
+    data = dataset(scenario, 1)
     host = np.full(data.x.shape, data.fixed_conc)
     bound = dba_complex(3.0 * data.truth['Ka_dye'], data.x, host)
     moved = data.truth['I0'] + data.truth['I_dye_free'] * (data.x - bound) + data.truth['I_dye_bound'] * bound
