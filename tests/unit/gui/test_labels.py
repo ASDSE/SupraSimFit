@@ -904,7 +904,7 @@ def test_every_field_shows_a_number_one_way_and_reads_back_both_ways_a_number_is
 
     form = BindingForm(AssayType.IDA)
     form.set_value('Ka_dye', 1.68e7)
-    written = form.entry('Ka_dye').amount.text
+    written = form.entry('Ka_dye').text
     assert written == f'1.68{THIN}×{THIN}10⁷' == SimulationForm(AssayType.IDA).knobs['Ka_dye'].value_text()
     for text in (written, '1.68e7', '1.68E7', '16800000', '1.68 × 10⁷'):
         form.edit('Ka_dye', text)

@@ -9,6 +9,7 @@ open when they cannot be used; and the replicate mode.
 from __future__ import annotations
 
 import math
+from decimal import Decimal
 
 import numpy as np
 import pytest
@@ -18,7 +19,7 @@ from core.assays.registry import ASSAY_REGISTRY
 from core.pipeline.varpro import REPLICATE_TEST_LEVEL
 from core.units import Q_, Quantity
 from gui.binding import CATEGORIES, REPLICATES_HELP_HTML, BindingForm, help_html
-from gui.plotting.labels import THIN, parse_number
+from gui.plotting.labels import THIN, parse_decimal, parse_number
 from gui.widgets.assay_conditions import ASSAY_CONDITIONS, assay_class
 
 
@@ -93,17 +94,41 @@ def test_an_untouched_form_states_the_defaults_with_constant_totals(assay_type):
     assert form.problems() == []
 
 
-@pytest.mark.parametrize('base_value', [1e-9, 50e-6])  # the smallest a coarse unit could round away, and a typical one
-def test_switching_the_unit_keeps_the_concentration(base_value):
-    """Every offered unit, the coarse M included, shows the same concentration."""
+_UNITS = ('nM', 'µM', 'mM', 'M')
+
+
+@pytest.mark.parametrize('there', _UNITS)
+@pytest.mark.parametrize(
+    ('typed', 'base_value'),
+    [
+        ('4.3127845', None),  # typed in µM, more figures than a field's six
+        ('0.000000001', None),  # 1 fM typed in µM: the smallest a coarse unit could lose
+        (None, 1 / 3 * 1e-6),  # written from code: a float needing all 17 figures
+        (None, 50e-6),  # a typical value written from code
+    ],
+)
+def test_a_unit_switch_re_expresses_the_very_same_value_and_back(typed, base_value, there):
+    """The interface never changes a quantity: a unit switch, and the switch back, keep it bit for bit.
+
+    The value used is the value shown in every unit: the text read back alone, as a
+    keystroke in the field would read it, is that very number.
+    """
     form = _form()
-    form.set_value('h0', base_value)
-    for unit in ('nM', 'µM', 'mM', 'M', 'µM'):
+    if typed is None:
+        form.set_value('h0', base_value)
+    else:
+        form.edit('h0', typed)  # in µM, the unit the form opens in
+        base_value = float(Decimal(typed) * Decimal('1e-6'))  # the number typed, rounded once
+    start = form.entry('h0').text
+
+    for unit in (there, 'µM'):
         form.set_unit('h0', unit)
-        entry = form.entry('h0')
-        assert form.conditions()['h0'].to('M').magnitude == pytest.approx(base_value, rel=1e-12), unit
-        # What the field shows is that concentration too: a keystroke in it reads the text, not the value kept.
-        assert parse_number(entry.amount.text) * entry.scale() == pytest.approx(base_value, rel=1e-12), unit
+        assert form.conditions()['h0'].to('M').magnitude == base_value, unit
+        retyped = _form()
+        retyped.set_unit('h0', unit)
+        retyped.edit('h0', form.entry('h0').text)
+        assert retyped.conditions()['h0'].to('M').magnitude == base_value, unit
+    assert parse_decimal(form.entry('h0').text) == parse_decimal(start)  # every figure, written the field's way
 
 
 def test_a_typed_value_is_read_in_the_unit_shown_and_a_unit_switch_keeps_every_figure():
@@ -114,7 +139,7 @@ def test_a_typed_value_is_read_in_the_unit_shown_and_a_unit_switch_keeps_every_f
 
     form.set_unit('h0', 'mM')
 
-    assert form.entry('h0').amount.text == f'4.30025{THIN}×{THIN}10⁻³'
+    assert form.entry('h0').text == f'4.30025{THIN}×{THIN}10⁻³'
     assert form.conditions()['h0'].to('M').magnitude == pytest.approx(4.30025e-6, rel=1e-12)
 
 
@@ -216,7 +241,7 @@ def test_the_stock_keeps_its_value_and_unit_across_a_change_of_model():
     form.choose_model(AssayType.IDA)
 
     assert not form.diluted and 'titrant_stock' not in form.conditions()
-    assert (form.stock.unit, form.stock.amount.text) == ('mM', '2')
+    assert (form.stock.unit, form.stock.text) == ('mM', '2')
     form.set_diluted(True)
     assert form.conditions()['titrant_stock'].to('M').magnitude == pytest.approx(2e-3, rel=1e-12)
     assert form.problems() == []
@@ -308,7 +333,7 @@ def test_a_signal_parameter_has_no_upper_limit_until_one_is_entered():
     """An empty upper field of a signal parameter means no limit; a binding constant is searched, so it needs both."""
     form = _form()
     entry = form.bound_entries['I_dye_bound']
-    assert entry.amounts[1].text == '' and entry.values() == (0.0, math.inf)
+    assert entry.texts[1] == '' and entry.values() == (0.0, math.inf)
 
     form.edit_bound('I_dye_bound', 1, '5e9')
     assert set(form.custom_bounds()) == {'I_dye_bound'}  # the rows left at their defaults are not passed on
@@ -336,7 +361,7 @@ def test_a_bound_set_from_code_is_the_very_number_it_was_written_from():
     lo, hi = form.custom_bounds()['Ka_guest']
     assert (lo.magnitude, hi.magnitude) == (1.2345678901234e3, 9.87654321e9)
     # and it is the number shown: the text reads back as that very number
-    assert [parse_number(a.text) for a in form.bound_entries['Ka_guest'].amounts] == [lo.magnitude, hi.magnitude]
+    assert [parse_number(t) for t in form.bound_entries['Ka_guest'].texts] == [lo.magnitude, hi.magnitude]
 
 
 def test_a_dye_alone_bound_is_used_as_shown_so_retyping_it_changes_nothing():
@@ -344,7 +369,7 @@ def test_a_dye_alone_bound_is_used_as_shown_so_retyping_it_changes_nothing():
     form = _form()
     form.apply_dye_alone({'I0': (Q_(9876.5424, 'au'), Q_(14814.8136, 'au'))})
     entry = form.bound_entries['I0']
-    shown = [a.text for a in entry.amounts]
+    shown = list(entry.texts)
     before = form.custom_bounds()['I0']
 
     assert [b.magnitude for b in before] == [parse_number(text) for text in shown]

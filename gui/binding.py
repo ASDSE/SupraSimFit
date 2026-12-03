@@ -10,10 +10,12 @@ average or each on its own as well.
 
 Every number is kept as the text shown for it, so the number used is the number on
 screen; a text that is not a number is a problem naming the input
-(:meth:`BindingForm.problems`, :meth:`BindingForm.bound_problems`). A condition written
-by the form — a default, a unit switch, a value set from code — keeps the very number it
-was written from; a bound written by the form is shown with every figure it has, and a
-bound from a dye-alone calibration is rounded to the figures shown before it is used.
+(:meth:`BindingForm.problems`, :meth:`BindingForm.bound_problems`). A number typed is
+read exactly as typed, in the unit shown. A number the form writes — a default, a value
+or bound set from code — is shown with the figures that read back as the very number,
+and a unit switch moves the decimal point, so it re-expresses the same quantity and
+changes no figure. A bound from a dye-alone calibration is rounded to the figures shown
+before it is used.
 Choosing a model gives a fresh form — that model's default conditions in their default
 units, constant totals and the registry's bounds — and the titrant stock keeps its value
 and unit, seen again before it can reach a fit, since the totals go back to constant.
@@ -32,8 +34,8 @@ from core.pipeline.varpro import projectable
 from core.units import Q_, Quantity
 from gui.assay_descriptions import ASSAY_DESCRIPTIONS
 from gui.parameter_descriptions import PARAMETER_DESCRIPTIONS, SCI_NOTE_HTML
-from gui.plotting.labels import FIELD_FIGURES, and_join, field_text, fmt_param_plain, parse_number
-from gui.uncertainty import shifted_text
+from gui.plotting.labels import and_join, field_text, fmt_param_plain, parse_number
+from gui.uncertainty import exact_text, exact_value, power_of_ten, shifted_text
 from gui.widgets.assay_conditions import (
     ASSAY_NAMES,
     DBA_MODES,
@@ -258,45 +260,27 @@ def help_html(assay_type: AssayType) -> str:
 
 
 @dataclass
-class Amount:
-    """A number as shown, and the exact value the form wrote it from (``None`` once typed over, and for a bound).
-
-    A condition's exact value is in its base unit; a bound's text reads back as its value.
-    """
-
-    text: str
-    exact: float | None = None
-
-    def value(self) -> float | None:
-        """The exact value the text was written from, else the number the text states."""
-        return self.exact if self.exact is not None else parse_number(self.text)
-
-
-@dataclass
 class ConditionEntry:
-    """One condition as entered: its field, the unit it is shown in, and the amount in that unit.
+    """One condition as entered: its field, the unit it is shown in, and the number as shown in that unit.
 
-    An amount the form wrote keeps its exact value in the condition's base unit.
+    The text is the value: it is read in the unit shown, exactly, whoever wrote it.
     """
 
     field: ConditionField
     unit: str
-    amount: Amount
+    text: str = ''
 
     @property
     def name(self) -> str:
         return condition_name(self.field)
 
-    def scale(self, unit: str | None = None) -> float:
-        """One *unit* (the unit shown by default) in the condition's base unit."""
-        return float(Q_(1, unit or self.unit).to(self.field.unit).magnitude)
+    def power(self, unit: str | None = None) -> int:
+        """The power of ten one *unit* (the unit shown by default) is of the condition's base unit."""
+        return power_of_ten(unit or self.unit, self.field.unit)
 
     def value(self) -> float | None:
         """The value entered, in the base unit; ``None`` when it cannot be read."""
-        if self.amount.exact is not None:
-            return self.amount.exact
-        shown = parse_number(self.amount.text)
-        return None if shown is None else shown * self.scale()
+        return exact_value(self.text, self.power())
 
 
 def _entry(field: ConditionField, base_value: float | None, concentration_unit: str) -> ConditionEntry:
@@ -304,24 +288,20 @@ def _entry(field: ConditionField, base_value: float | None, concentration_unit: 
         unit = concentration_unit
     else:
         unit = UNIT_CHOICES[field.unit_type][1] if field.unit_type in UNIT_CHOICES else field.unit
-    entry = ConditionEntry(field, unit, Amount(''))
+    entry = ConditionEntry(field, unit)
     if base_value is not None:
         _write(entry, base_value)
     return entry
 
 
 def _write(entry: ConditionEntry, base_value: float) -> None:
-    """Show *base_value* in the entry's unit, keeping the very number."""
-    entry.amount = Amount(field_text(base_value / entry.scale()), base_value)
+    """Show *base_value* in the entry's unit, with the figures that read back as the very number."""
+    entry.text = exact_text(base_value, entry.power())
 
 
 def _bound_text(value: float) -> str:
-    """What a bound field shows: the number with every figure it has, or nothing for no limit."""
-    if not math.isfinite(value):
-        return ''
-    # The fewest figures from a field's own that read back as this very number.
-    figures = next(n for n in range(FIELD_FIGURES, 18) if parse_number(field_text(value, n)) == value)
-    return field_text(value, figures)
+    """What a bound field shows: the number with the figures that read back as it, or nothing for no limit."""
+    return exact_text(value) if math.isfinite(value) else ''
 
 
 @dataclass
@@ -331,7 +311,7 @@ class BoundEntry:
     key: str
     unit: str
     default: tuple[float, float]
-    amounts: list[Amount] = field(default_factory=list)
+    texts: list[str] = field(default_factory=list)
 
     @property
     def name(self) -> str:
@@ -344,18 +324,18 @@ class BoundEntry:
         return math.isinf(self.default[1])
 
     def values(self) -> tuple[float, float] | None:
-        lo = self.amounts[0].value()
-        hi = math.inf if self.may_be_unbounded and not self.amounts[1].text.strip() else self.amounts[1].value()
+        lo = parse_number(self.texts[0])
+        hi = math.inf if self.may_be_unbounded and not self.texts[1].strip() else parse_number(self.texts[1])
         return None if lo is None or hi is None else (lo, hi)
 
     def problem(self) -> str | None:
         """Why these bounds cannot be used, naming the parameter; ``None`` when they can."""
         values = self.values()
         if values is None:
-            for amount, edge in zip(self.amounts, ('lower', 'upper'), strict=True):
-                unbounded = edge == 'upper' and self.may_be_unbounded and not amount.text.strip()
-                if amount.value() is None and not unbounded:
-                    shown = amount.text.strip()
+            for text, edge in zip(self.texts, ('lower', 'upper'), strict=True):
+                unbounded = edge == 'upper' and self.may_be_unbounded and not text.strip()
+                if parse_number(text) is None and not unbounded:
+                    shown = text.strip()
                     says = f'“{shown}” is not a number' if shown else 'is empty'
                     return f'{self.name}: the {edge} bound {says}. Enter a number, such as 1e3.'
         # Equal bounds are a deliberate pin: the parameter is held at that value and
@@ -366,7 +346,7 @@ class BoundEntry:
 
     def set(self, lo: float, hi: float) -> None:
         """Show *lo* and *hi*; the text shown reads back as each very number."""
-        self.amounts = [Amount(_bound_text(lo)), Amount(_bound_text(hi))]
+        self.texts = [_bound_text(lo), _bound_text(hi)]
 
 
 class BindingForm:
@@ -456,26 +436,22 @@ class BindingForm:
 
     def edit(self, key: str, text: str) -> None:
         """Take *text* as the value of condition *key* in the unit it is shown in."""
-        self.entry(key).amount = Amount(text)
+        self.entry(key).text = text
 
     def set_value(self, key: str, base_value: float) -> None:
         """Show *base_value* (in the condition's base unit) as condition *key*, in the unit it is shown in."""
         _write(self.entry(key), base_value)
 
     def set_unit(self, key: str, unit: str) -> None:
-        """Show condition *key* in *unit*, the same concentration written in it with every figure kept.
+        """Show condition *key* in *unit*: the same concentration, its decimal point moved, every figure kept.
 
         A value that cannot be read keeps its text, which is then read in the new unit.
         """
         entry = self.entry(key)
         if unit == entry.unit:
             return
-        value = entry.value()
-        factor = entry.scale() / entry.scale(unit)
+        entry.text = shifted_text(entry.text, entry.power() - entry.power(unit))
         entry.unit = unit
-        if value is not None:
-            text = shifted_text(entry.amount.text, factor) if entry.amount.exact is None else None
-            entry.amount = Amount(text or field_text(value / entry.scale()), value)
 
     def set_diluted(self, diluted: bool) -> None:
         """State that the additions dilute the sample (*diluted*), or that the totals stay constant."""
@@ -519,7 +495,7 @@ class BindingForm:
             if not self.diluted:
                 return None
             value = entry.value()
-            text = entry.amount.text.strip()
+            text = entry.text.strip()
             if value is None and text:
                 return f'{entry.name}: “{text}” is not a number. Enter the concentration of the stock, such as 1.'
             if value is None or value <= 0:
@@ -528,7 +504,7 @@ class BindingForm:
                     'of the stock the titrant was added from, and it says how much each addition dilutes the sample.'
                 )
             return None
-        text = entry.amount.text.strip()
+        text = entry.text.strip()
         if entry.value() is None:
             if not text:
                 return f'{entry.name} has no value: enter a number.'
@@ -562,7 +538,7 @@ class BindingForm:
 
     def edit_bound(self, key: str, index: int, text: str) -> None:
         """Take *text* as the lower (0) or upper (1) bound of parameter *key*, in its unit."""
-        self.bound_entries[key].amounts[index] = Amount(text)
+        self.bound_entries[key].texts[index] = text
 
     def set_bounds(self, key: str, lo: float, hi: float) -> None:
         """Show *lo* and *hi* as the bounds of parameter *key*, in its unit."""

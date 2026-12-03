@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from decimal import Decimal, localcontext
 from typing import Any, Mapping
 
 from core.assays.registry import ASSAY_REGISTRY, AssayType
@@ -147,18 +148,46 @@ REPLICATE_KINDS = ('Separate titrations', 'Repeated reads')
 _DEFAULT_SPEC = InputSpec.sigma_pct(DEFAULT_SIGMA_PCT)
 
 
-def shifted_text(text: str, factor: float) -> str:
-    """The amount *text* states, multiplied by *factor*, with every figure typed kept: ``0.215`` × 1000 is ``215``.
+def power_of_ten(unit: str, base: str) -> int:
+    """The power of ten that one *unit* is of *base*: ``-6`` for µM of M.
 
-    A factor between the units a concentration is shown in is a power of ten, which
-    moves the decimal point and loses no figure; any other factor is written as the form
-    writes an amount.
+    Every unit a field offers is a decimal multiple of its base unit, so a number moves
+    between them by its decimal point alone and keeps every figure.
     """
-    exponent = round(math.log10(factor))
-    value = parse_decimal(text)
-    if value is not None and math.isclose(factor, 10.0**exponent, rel_tol=1e-12):
-        return decimal_text(value.scaleb(exponent))
-    return field_text(parse_number(text) * factor)
+    scale = float(Q_(1, unit).to(base).magnitude)
+    power = round(math.log10(scale))
+    if not math.isclose(scale, 10.0**power, rel_tol=1e-12):
+        raise ValueError(f'{unit} is not a power of ten of {base}')
+    return power
+
+
+def exact_text(value: float, power: int = 0, *, point: bool = False) -> str:
+    """*value* written in a unit ``10**power`` of its base, with the figures that read back as this very float.
+
+    The shortest decimal that is *value* (Python's ``repr``), moved by its decimal point:
+    a field's six figures where they suffice, more where the number has more, so
+    :func:`exact_value` of the text is *value* bit for bit.
+    """
+    return decimal_text(Decimal(repr(value)).scaleb(-power), point=point)
+
+
+def exact_value(text: str, power: int = 0) -> float | None:
+    """The number *text* states in a unit ``10**power`` of its base, as the float nearest it in the base unit.
+
+    The decimal typed is converted exactly and rounded once, so ``4.3`` µM is the float
+    nearest 4.3 × 10⁻⁶ M. ``None`` where *text* states no number.
+    """
+    number = parse_decimal(text)
+    return None if number is None else float(number.scaleb(power))
+
+
+def shifted_text(text: str, places: int) -> str:
+    """The amount *text* states, its decimal point moved *places* to the right: ``0.215`` by 3 is ``215``.
+
+    Every figure typed is kept; a text that states no number is kept as it is.
+    """
+    number = parse_decimal(text)
+    return text if number is None else decimal_text(number.scaleb(places))
 
 
 def _kind_name(kind: SpecKind) -> str:
@@ -178,19 +207,26 @@ def restate(spec: InputSpec, kind: SpecKind, relative: bool, nominal: float | No
         return spec
     if not (spec.relative and relative) and not (nominal is not None and nominal > 0):
         return None
-    if spec.kind is SpecKind.SIGMA:
-        centre, half = 0.0, spec.sigma / 100.0 if spec.relative else spec.sigma / nominal
-    elif spec.relative:
-        centre, half = (spec.lo + spec.hi) / 200.0, (spec.hi - spec.lo) / 200.0
-    else:
-        centre, half = ((spec.lo + spec.hi) / 2 - nominal) / nominal, (spec.hi - spec.lo) / (2 * nominal)
-    if relative:
+    # In decimal arithmetic on the numbers as shown (each float's shortest decimal), so a
+    # conversion that terminates — 5 % of 4.3 µM is 0.215 µM — is exact, and every other
+    # is rounded once, to the float nearest it.
+    with localcontext() as ctx:
+        ctx.prec = 60
+        d = {name: Decimal(repr(getattr(spec, name))) for name in ('sigma', 'lo', 'hi')}
+        n = Decimal(repr(nominal)) if nominal is not None else None
+        if spec.kind is SpecKind.SIGMA:
+            centre, half = Decimal(0), d['sigma'] / 100 if spec.relative else d['sigma'] / n
+        elif spec.relative:
+            centre, half = (d['lo'] + d['hi']) / 200, (d['hi'] - d['lo']) / 200
+        else:
+            centre, half = ((d['lo'] + d['hi']) / 2 - n) / n, (d['hi'] - d['lo']) / (2 * n)
+        if relative:
+            if kind is SpecKind.SIGMA:
+                return InputSpec.sigma_pct(float(100 * half))
+            return InputSpec.interval_pct(float(100 * (centre - half)), float(100 * (centre + half)))
         if kind is SpecKind.SIGMA:
-            return InputSpec.sigma_pct(100.0 * half)
-        return InputSpec.interval_pct(100.0 * (centre - half), 100.0 * (centre + half))
-    if kind is SpecKind.SIGMA:
-        return InputSpec.sigma_abs(nominal * half)
-    return InputSpec.interval_abs(nominal * (1 + centre - half), nominal * (1 + centre + half))
+            return InputSpec.sigma_abs(float(n * half))
+        return InputSpec.interval_abs(float(n * (1 + centre - half)), float(n * (1 + centre + half)))
 
 
 def spread_pct(spec: InputSpec, nominal: float | None) -> tuple[float, float] | None:
@@ -217,10 +253,9 @@ class InputEntry:
     ``texts`` holds one amount for a σ and two (*from*, *to*) for a range, in percent or
     in ``unit``. ``carried`` is the last uncertainty that varied the input, carried into
     the next kind chosen; ``pending`` an uncertainty the kind shown could not take yet,
-    for want of an entered value above 0. ``exact`` holds the amounts in the base unit
-    that ``texts`` were written from when the condition's unit changed, so the
-    uncertainty stays the very number it was. ``refused`` names the kind or unit a switch
-    was refused to while an amount could not be read; ``''`` otherwise.
+    for want of an entered value above 0. ``refused`` names the kind or unit a switch
+    was refused to while an amount could not be read; ``''`` otherwise. The texts are
+    the amounts: each reads back as the very number the form wrote it from.
     """
 
     key: str
@@ -233,7 +268,6 @@ class InputEntry:
     unit: str = ''
     carried: InputSpec = _DEFAULT_SPEC
     pending: InputSpec | None = None
-    exact: tuple[tuple[str, ...], tuple[float, ...]] | None = None
     refused: str = ''
 
 
@@ -347,11 +381,9 @@ class UncertaintyForm:
         for entry in self.entries():
             unit = self._unit(entry)
             if entry.kind is not None and not entry.relative and entry.unit and entry.unit != unit:
-                values = self._values(entry)
-                if values is not None:
-                    factor = self._scale(entry, entry.unit) / self._scale(entry, unit)
-                    entry.texts = tuple(shifted_text(text, factor) for text in entry.texts)
-                    entry.exact = (entry.texts, tuple(values))
+                if self._values(entry) is not None:
+                    places = self._power(entry, entry.unit) - self._power(entry, unit)
+                    entry.texts = tuple(shifted_text(text, places) for text in entry.texts)
                 entry.unit = unit
         if finished:
             self.convert_pending()
@@ -499,7 +531,7 @@ class UncertaintyForm:
     def add_source(self, source: SharedSource | None = None) -> None:
         """State one more shared source: *source*, or one under a name no other source has, with a σ to edit."""
         if source is not None:
-            self.sources.append(SourceEntry(source.name, field_text(source.sigma_pct, point=True), set(source.inputs)))
+            self.sources.append(SourceEntry(source.name, exact_text(source.sigma_pct, point=True), set(source.inputs)))
             return
         taken = {source.name for source in self.sources}
         number = 1
@@ -674,24 +706,15 @@ class UncertaintyForm:
         return self.units.get(entry.key) or UNIT_CHOICES[entry.field.unit_type][1]
 
     @staticmethod
-    def _scale(entry: InputEntry, unit: str) -> float:
-        """One *unit* in the input's base unit."""
-        return float(Q_(1, unit).to(entry.field.unit).magnitude)
+    def _power(entry: InputEntry, unit: str) -> int:
+        """The power of ten one *unit* is of the input's base unit."""
+        return power_of_ten(unit, entry.field.unit)
 
     def _values(self, entry: InputEntry) -> list[float] | None:
-        """The amounts shown, in percent or in the input's base unit; ``None`` when one cannot be read.
-
-        Amounts written again in another unit are the very numbers they were written from.
-        """
-        if not entry.relative and entry.exact is not None and entry.exact[0] == entry.texts:
-            return list(entry.exact[1])
-        values = [parse_number(text) for text in entry.texts]
-        if any(v is None for v in values):
-            return None
-        if entry.relative:
-            return values
-        scale = self._scale(entry, entry.unit or self._unit(entry))
-        return [v * scale for v in values]
+        """The amounts shown, in percent or in the input's base unit; ``None`` when one cannot be read."""
+        power = 0 if entry.relative else self._power(entry, entry.unit or self._unit(entry))
+        values = [exact_value(text, power) for text in entry.texts]
+        return None if any(v is None for v in values) else values
 
     @staticmethod
     def _unreadable(entry: InputEntry) -> bool:
@@ -716,17 +739,17 @@ class UncertaintyForm:
         kind = entry.kind or spec.kind
         restated = restate(spec, kind, entry.relative, self.nominal(entry.key))
         n = _count(kind)
-        entry.exact, entry.refused = None, ''
+        entry.refused = ''
         if restated is None:
             entry.pending, entry.texts = spec, ('',) * n
             return
         entry.pending = None
         values = [restated.sigma] if kind is SpecKind.SIGMA else [restated.lo, restated.hi]
         if entry.relative:
-            entry.texts = tuple(field_text(v, point=True) for v in values)
+            entry.texts = tuple(exact_text(v, point=True) for v in values)
         else:
             entry.unit = self._unit(entry)
-            entry.texts = tuple(field_text(v / self._scale(entry, entry.unit)) for v in values)
+            entry.texts = tuple(exact_text(v, self._power(entry, entry.unit)) for v in values)
 
 
 def _count(kind: SpecKind) -> int:

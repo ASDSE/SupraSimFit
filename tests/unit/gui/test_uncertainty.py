@@ -21,12 +21,14 @@ and the random error of each titrant addition:
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 import pytest
 
 from core.assays.registry import AssayType
 from core.pipeline.inputs import TITRANT, AdditionError, ErrorModel, InputSpec, SharedSource, SpecKind
 from core.units import Q_
-from gui.plotting.labels import THIN
+from gui.plotting.labels import THIN, parse_number
 from gui.uncertainty import HELP_HTML, UncertaintyForm
 
 _KA_DYE = 16.8e6  # M⁻¹, the Kₐ,dye set in the conditions form
@@ -119,15 +121,19 @@ def test_choosing_another_kind_or_unit_carries_the_numbers_over(start, kind, rel
     _assert_spec(form.spec('Ka_dye'), expected)
 
 
-def test_the_number_used_is_the_number_shown():
-    """A conversion is written to a field's six figures, and the uncertainty used is read back from what is written."""
+def test_a_conversion_keeps_the_quantity_and_the_number_used_is_the_number_shown():
+    """2 nM of [Host]₀ = 4.3 µM is the percentage nearest 2/43 %, every figure of it shown, and 2 nM again."""
     form = _ida()
     form.set_spec('h0', InputSpec.sigma_abs(2e-9))  # 0.002 µM
 
     form.state_in('h0', True)
+    pct = float(Decimal(2) / Decimal(43))  # 2e-9 / 4.3e-6 × 100, rounded once
+    assert form.spec('h0') == InputSpec.sigma_pct(pct)
+    assert parse_number(form.entry('h0').texts[0]) == pct  # the text alone reads back as the number used
 
-    assert form.entry('h0').texts == ('0.0465116',)  # 2e-9 / 4.3e-6, to six figures
-    assert form.spec('h0') == InputSpec.sigma_pct(0.0465116)
+    form.state_in('h0', False)
+    assert form.entry('h0').texts == (f'2{THIN}×{THIN}10⁻³',)  # µM
+    assert form.spec('h0') == InputSpec.sigma_abs(2e-9)
 
 
 def test_the_titrant_is_stated_in_percent_only():

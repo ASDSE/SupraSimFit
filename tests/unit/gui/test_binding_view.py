@@ -127,7 +127,7 @@ def test_a_dye_alone_file_sets_the_signal_bounds_to_what_it_measured(qapp, sessi
     intercept, slope = 100.5, 2e6
     assert [b.to('au').magnitude for b in bounds['I0']] == pytest.approx([0.8 * intercept, 1.2 * intercept])
     assert [b.to('au/M').magnitude for b in bounds['I_dye_free']] == pytest.approx([0.8 * slope, 1.2 * slope])
-    assert session._binding._bounds['I0'].fields[0].text == session.model.binding.bound_entries['I0'].amounts[0].text
+    assert session._binding._bounds['I0'].fields[0].text == session.model.binding.bound_entries['I0'].texts[0]
     assert session.model.status == 'Bounds of I₀ and I_D set from the dye-alone calibration in dye_alone.csv'
 
 
