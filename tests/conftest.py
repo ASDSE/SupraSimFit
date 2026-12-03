@@ -22,6 +22,7 @@ import os
 
 import numpy as np
 import pytest
+from hypothesis import settings
 
 from core.models.equilibrium import dba_signal, gda_signal, h2g_signal, hg2_signal, ida_signal
 from core.models.linear import linear_signal
@@ -32,6 +33,13 @@ from core.units import Q_, Quantity
 # own Fusion-based style on every platform, so only a test of the platform itself (the colour scheme
 # of macOS) needs the native plugin: QT_QPA_PLATFORM=cocoa uv run pytest <that test>.
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+
+# Property tests: 'fast' (the default) runs the same 25 examples of each property every run, 'full' 200
+# random ones (HYPOTHESIS_PROFILE=full uv run pytest <file>). A property that fits caps itself lower in 'fast'.
+HYPOTHESIS_PROFILE = os.environ.get('HYPOTHESIS_PROFILE', 'fast')
+settings.register_profile('fast', max_examples=25, derandomize=True, deadline=None)
+settings.register_profile('full', max_examples=200, deadline=None)
+settings.load_profile(HYPOTHESIS_PROFILE)
 
 # ---------------------------------------------------------------------------
 # True parameter values (ground truth for recovery tests)

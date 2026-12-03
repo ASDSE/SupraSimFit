@@ -9,6 +9,9 @@ Tolerance:
 - Noisy data (5% Gaussian): 25% for Ka
 """
 
+import json
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -43,6 +46,7 @@ from tests.conftest import (
     _make_ida_data,
     assert_within_tolerance,
 )
+from tests.unit.test_round_trip_properties import assert_same_record
 
 CLEAN_TOL = 0.10
 NOISY_TOL = 0.25
@@ -543,3 +547,26 @@ class TestWeakBinding:
         kept = sorted(ka for ka in own if ka not in edge)
         assert row.replicates_at_bound == 1
         assert (row.replicates['min'], row.replicates['max']) == (kept[0], kept[-1])
+
+
+@pytest.mark.parametrize('per_replica', [False, True], ids=['average', 'per-replicate'])
+def test_a_real_fit_survives_its_results_file(per_replica):
+    """What the pipeline itself writes into a fit result, noise law, weights and replicate fits included,
+    reads back from strict JSON field for field and is written again as the same text.
+
+    The property of ``tests/unit/test_round_trip_properties.py`` draws records by hand; this one holds the
+    fields only a real fit fills (a numpy scalar in the metadata, say).
+    """
+    x, y = _make_ida_data(IDA_TRUE, noise_frac=0.0)
+    rng = np.random.default_rng(3)
+    signals = y + rng.normal(0.0, 0.01 * np.abs(y) + 20.0, size=(3, y.size))
+    ms = MeasurementSet(x, signals, ('a', 'b', 'c'))
+    conditions = {k: Q_(IDA_TRUE[k], u) for k, u in (('Ka_dye', '1/M'), ('h0', 'M'), ('d0', 'M'))}
+    result = fit_measurement_set(ms, IDAAssay, conditions, FitConfig(per_replica=per_replica))
+    assert result.noise is not None and (result.replica_fits is not None) is per_replica
+
+    text = json.dumps(result.to_dict(), allow_nan=False)
+    read = FitResult.from_dict(json.loads(text))
+
+    assert_same_record(read, replace(result, aware=None))
+    assert json.dumps(read.to_dict(), allow_nan=False) == text

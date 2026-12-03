@@ -1,30 +1,21 @@
-"""Tests for the BMG plate-reader XLSX importer and raw data writers.
+"""Tests for the BMG plate-reader XLSX importer.
 
 The BMG reader:
     * recognises the ``Microplate End point`` sheet,
     * parses the plate grid into long-format replicas with placeholder
       concentrations ``1..N``,
     * flags the DataFrame via ``df.attrs`` so the GUI can prompt.
-
-The measurement writers round-trip the resulting MeasurementSet through
-the existing TxtReader / CsvReader.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
-import pandas as pd
 import pytest
 from openpyxl import Workbook, load_workbook
 
-from core.data_processing.measurement_set import MeasurementSet
 from core.io import load_measurements
 from core.io.formats.bmg_reader import is_bmg_workbook, parse_bmg_workbook
-from core.io.formats.measurement_writer import (
-    write_measurements_csv,
-    write_measurements_txt,
-)
 
 
 def _write_structured_xlsx(path: Path) -> None:
@@ -112,40 +103,3 @@ class TestXlsxDispatcher:
         df = load_measurements(path)
         assert set(df['replica'].unique()) == {0, 1}
         assert df.attrs.get('bmg_placeholder_concentrations') is not True
-
-
-class TestMeasurementWriters:
-    def _build_ms(self) -> MeasurementSet:
-        df = pd.DataFrame(
-            [
-                {'concentration': 0.0, 'signal': 100.0, 'replica': 0},
-                {'concentration': 1e-6, 'signal': 200.0, 'replica': 0},
-                {'concentration': 2e-6, 'signal': 300.0, 'replica': 0},
-                {'concentration': 0.0, 'signal': 102.0, 'replica': 1},
-                {'concentration': 1e-6, 'signal': 198.0, 'replica': 1},
-                {'concentration': 2e-6, 'signal': 305.0, 'replica': 1},
-            ]
-        )
-        return MeasurementSet.from_dataframe(df)
-
-    def test_txt_round_trip(self, tmp_path):
-        ms = self._build_ms()
-        path = tmp_path / 'export.txt'
-        write_measurements_txt(ms, path)
-        reloaded = load_measurements(path)
-        assert len(reloaded) == 6
-        assert set(reloaded['replica'].unique()) == {0, 1}
-        # Concentrations and signals survive the round trip
-        rep0 = reloaded[reloaded['replica'] == 0].sort_values('concentration')
-        assert rep0['concentration'].tolist() == pytest.approx([0.0, 1e-6, 2e-6])
-        assert rep0['signal'].tolist() == pytest.approx([100.0, 200.0, 300.0])
-
-    def test_csv_round_trip(self, tmp_path):
-        ms = self._build_ms()
-        path = tmp_path / 'export.csv'
-        write_measurements_csv(ms, path)
-        reloaded = load_measurements(path)
-        assert len(reloaded) == 6
-        assert set(reloaded['replica'].unique()) == {0, 1}
-        rep1 = reloaded[reloaded['replica'] == 1].sort_values('concentration')
-        assert rep1['signal'].tolist() == pytest.approx([102.0, 198.0, 305.0])

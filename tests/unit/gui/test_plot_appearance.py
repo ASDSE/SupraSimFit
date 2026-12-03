@@ -50,17 +50,6 @@ def store(qapp):
 # ── The record ─────────────────────────────────────────────────────────────────────
 
 
-def test_every_field_survives_a_round_trip_through_json():
-    written = json.loads(json.dumps(CHANGED.to_dict()))
-
-    assert PlotAppearance.from_dict(written) == CHANGED
-    assert all(getattr(CHANGED, k) != getattr(BUILT_IN, k) for k in written)  # CHANGED moves every field
-
-
-def test_a_record_that_leaves_a_field_out_keeps_the_built_in_choice_for_it():
-    assert PlotAppearance.from_dict({'fit_colour': 'blue'}) == PlotAppearance(fit_colour='blue')
-
-
 @pytest.mark.parametrize('single', ['blue', 'magenta'])
 def test_a_record_stating_a_replicate_colour_this_version_does_not_offer_is_refused(single):
     """A record whose replicate colour the menu does not offer is refused in words naming the choices,

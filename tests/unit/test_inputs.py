@@ -27,8 +27,6 @@ from core.pipeline.inputs import (
     constraints,
     perturbable_inputs,
     shared_key,
-    specs_from_dict,
-    specs_to_dict,
 )
 from core.units import Q_, Quantity
 from tests.unit.test_varpro import _BINDING_ASSAYS, _CONDITIONS
@@ -120,19 +118,6 @@ def test_constraints_follow_the_declared_order_and_keep_only_what_varies():
 def test_what_cannot_be_fitted_is_refused_in_words_that_name_the_input(specs, message):
     with pytest.raises(ValueError, match=message):
         constraints(ErrorModel(specs=specs), _IDA, _LABELS)
-
-
-def test_specs_round_trip_through_a_results_file_dict():
-    specs = {
-        'Ka_dye': InputSpec.interval_abs(4e5, 7e5),
-        'h0': InputSpec.sigma_pct(3.0),
-        'd0': InputSpec.sigma_abs(2e-7),
-        TITRANT: InputSpec.interval_pct(-2.0, 5.0),
-    }
-    written = specs_to_dict(specs)
-    assert written['Ka_dye'] == {'kind': 'interval', 'sigma': 0.0, 'lo': 4e5, 'hi': 7e5, 'relative': False}
-    assert specs_from_dict(written) == specs
-    assert constraints(ErrorModel(specs=specs_from_dict(written)), _IDA) == constraints(ErrorModel(specs=specs), _IDA)
 
 
 def test_the_titrant_stock_is_not_an_input_of_its_own():

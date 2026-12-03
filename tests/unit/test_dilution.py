@@ -6,11 +6,13 @@ of titrant stock of concentration c_T.  The titrant total in the cuvette is
 fixed species the stock does not contain has total ``c_k·(1 - x_i/c_T)`` at point
 *i*.  Only the stock concentration is needed; the data file already holds x.
 
-The tests here fix four things: a scalar total takes exactly the arithmetic it
-took before per-point totals existed (bit-identical, not merely close); a
-per-point solve satisfies the mass balances and the laws of mass action it is
-built from; the assay refuses a stock that cannot describe the data; and the
-design the fit projects on is the same solve as the curve the app plots.
+The tests here fix three things: a scalar total takes exactly the arithmetic of
+the constant array (bit-identical, not merely close); the assay refuses a stock
+that cannot describe the data; and the design the fit projects on is the same
+solve as the curve the app plots. That every diluted point is the certified root
+of its balances is a property in ``test_equilibrium_properties.py``, and that a
+change of the concentration unit, the stock included, is nothing else one in
+``test_homogeneity_properties.py``.
 """
 
 import numpy as np
@@ -106,61 +108,6 @@ def test_stepwise_scalar_total_matches_constant_array(kc, solve):
 
 
 # ---------------------------------------------------------------------------
-# (b) A diluted solve satisfies the balances and the mass-action laws
-# ---------------------------------------------------------------------------
-
-_BALANCE_RTOL = 1e-12
-_ACTION_RTOL = 1e-9
-
-
-def _diluted(total: float, x: np.ndarray, stock: float) -> np.ndarray:
-    """Total of a fixed species the stock does not contain, per titration point."""
-    return total * (1.0 - x / stock)
-
-
-def test_ida_diluted_solve_closes_per_point():
-    x = np.linspace(1e-7, 50e-6, 25)
-    stock = 5e-4  # 10 % final dilution
-    h0, d0 = _diluted(10e-6, x, stock), _diluted(5e-6, x, stock)
-    kd, kg = 5e5, 2e6
-
-    sp = ida_species(kg, kd, h0, d0, x)
-
-    np.testing.assert_allclose(sp['H'] + sp['HD'] + sp['HG'], h0, rtol=_BALANCE_RTOL)
-    np.testing.assert_allclose(sp['D'] + sp['HD'], d0, rtol=_BALANCE_RTOL)
-    np.testing.assert_allclose(sp['G'] + sp['HG'], x, rtol=_BALANCE_RTOL)
-    np.testing.assert_allclose(sp['HD'], kd * sp['H'] * sp['D'], rtol=_ACTION_RTOL)
-    np.testing.assert_allclose(sp['HG'], kg * sp['H'] * sp['G'], rtol=_ACTION_RTOL)
-
-
-def test_dba_diluted_solve_closes_per_point():
-    x = np.linspace(1e-7, 50e-6, 25)
-    stock = 5e-4
-    h0 = _diluted(10e-6, x, stock)
-    ka = 5e5
-
-    sp = dba_species(ka, x, h0, mode='DtoH')
-
-    np.testing.assert_allclose(sp['H'] + sp['HD'], h0, rtol=_BALANCE_RTOL)
-    np.testing.assert_allclose(sp['D'] + sp['HD'], x, rtol=_BALANCE_RTOL)
-    np.testing.assert_allclose(sp['HD'], ka * sp['H'] * sp['D'], rtol=_ACTION_RTOL)
-
-
-def test_hg2_diluted_solve_closes_per_point():
-    x = np.linspace(1e-7, 1.2e-3, 25)
-    stock = 1.2e-2
-    h0 = _diluted(3e-4, x, stock)
-    k1, k2 = 1e6, 2e5
-
-    sp = hg2_species(k1, k2, h0, x)
-
-    np.testing.assert_allclose(sp['H'] + sp['HG'] + sp['HG2'], h0, rtol=_BALANCE_RTOL)
-    np.testing.assert_allclose(sp['G'] + sp['HG'] + 2.0 * sp['HG2'], x, rtol=_BALANCE_RTOL)
-    np.testing.assert_allclose(sp['HG'], k1 * sp['H'] * sp['G'], rtol=_ACTION_RTOL)
-    np.testing.assert_allclose(sp['HG2'], k2 * sp['HG'] * sp['G'], rtol=_ACTION_RTOL)
-
-
-# ---------------------------------------------------------------------------
 # Assay fixtures
 # ---------------------------------------------------------------------------
 
@@ -218,7 +165,7 @@ BUILDERS = {
 
 
 # ---------------------------------------------------------------------------
-# (c) fixed_total
+# (b) fixed_total
 # ---------------------------------------------------------------------------
 
 
@@ -251,7 +198,7 @@ def test_fixed_total_with_a_stock_is_the_total_left_in_the_grown_volume():
 
 
 # ---------------------------------------------------------------------------
-# (d) Conditions round-trip
+# (c) Conditions round-trip
 # ---------------------------------------------------------------------------
 
 
@@ -284,7 +231,7 @@ def test_stock_contains_from_json_is_a_tuple():
 
 
 # ---------------------------------------------------------------------------
-# (e) Refusals
+# (d) Refusals
 # ---------------------------------------------------------------------------
 
 
@@ -344,7 +291,7 @@ def test_a_one_concentration_assay_refuses_its_only_concentration_as_contents():
 
 
 # ---------------------------------------------------------------------------
-# (f) with_inputs
+# (e) with_inputs
 # ---------------------------------------------------------------------------
 
 
@@ -371,44 +318,7 @@ def test_the_stock_is_not_an_input_of_its_own():
 
 
 # ---------------------------------------------------------------------------
-# (g) Homogeneity with dilution declared
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize('c', [0.5, 2.0])
-def test_ida_species_are_homogeneous_with_dilution(c):
-    assay = _ida(titrant_stock=Q_(_STOCK, 'M'))
-    scaled = IDAAssay(
-        x_data=Q_(_X * c, 'M'),
-        y_data=Q_(_Y, 'au'),
-        Ka_dye=Q_(5e5 / c, '1/M'),
-        h0=Q_(10e-6 * c, 'M'),
-        d0=Q_(5e-6 * c, 'M'),
-        titrant_stock=Q_(_STOCK * c, 'M'),
-    )
-    base = assay.species(np.array([2e6, 0.0, 0.0, 0.0]))
-    moved = scaled.species(np.array([2e6 / c, 0.0, 0.0, 0.0]))
-    for key in base:
-        np.testing.assert_allclose(moved[key], c * base[key], rtol=1e-12)
-
-
-@pytest.mark.parametrize('c', [0.5, 2.0])
-def test_hg2_species_are_homogeneous_with_dilution(c):
-    assay = _hg2(titrant_stock=Q_(_STOCK, 'M'))
-    scaled = HG2Assay(
-        x_data=Q_(_X * c, 'M'),
-        y_data=Q_(_Y, 'au'),
-        h0=Q_(3e-4 * c, 'M'),
-        titrant_stock=Q_(_STOCK * c, 'M'),
-    )
-    base = assay.species(np.array([1e6, 2e5, 0.0, 0.0, 0.0, 0.0, 0.0]))
-    moved = scaled.species(np.array([1e6 / c, 2e5 / c, 0.0, 0.0, 0.0, 0.0, 0.0]))
-    for key in base:
-        np.testing.assert_allclose(moved[key], c * base[key], rtol=1e-12)
-
-
-# ---------------------------------------------------------------------------
-# (h) The fit's design and the plotted model are one solve
+# (f) The fit's design and the plotted model are one solve
 # ---------------------------------------------------------------------------
 
 

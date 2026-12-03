@@ -227,23 +227,17 @@ def test_a_fit_config_without_the_new_entries_reads_as_a_model_without_them():
     assert ErrorModel.from_dict({'custom_bounds': None}) == ErrorModel()
 
 
-def test_the_whole_model_survives_a_json_round_trip():
-    import json
-
+def test_a_results_file_writes_the_shared_sources_and_the_additions_in_their_layout():
+    """The words a results file holds them under: the round trip itself is a property in test_round_trip_properties.py."""
     errors = ErrorModel(
         specs={'h0': InputSpec.sigma_pct(3)}, shared=(_STOCK, _BALANCE), additions=AdditionError(0.8, True)
     )
     written = errors.to_dict()
     assert written['shared_sources'][0] == {'name': _STOCK.name, 'sigma_pct': 4.0, 'inputs': ['h0', 'd0']}
     assert written['titrant_additions'] == {'sigma_pct': 0.8, 'sequential': True, 'separate_titrations': True}
-    assert ErrorModel.from_dict(json.loads(json.dumps(written))) == errors
 
 
-def test_replicates_read_from_one_titration_survive_a_round_trip_and_a_file_without_them_means_separate():
-    import json
-
-    reads = ErrorModel(additions=AdditionError(0.8, True, separate_titrations=False))
-    assert ErrorModel.from_dict(json.loads(json.dumps(reads.to_dict()))) == reads
+def test_a_file_that_does_not_say_how_the_replicates_were_made_means_separate_titrations():
     # A results file that does not say how the replicates were made holds separate titrations.
     assert ErrorModel.from_dict({'titrant_additions': {'sigma_pct': 0.8, 'sequential': True}}) == ErrorModel(
         additions=AdditionError(0.8, True, separate_titrations=True)

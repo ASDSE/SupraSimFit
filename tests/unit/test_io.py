@@ -1,7 +1,7 @@
-"""P4: I/O round-trip tests.
+"""The measurement readers: declared units, file layouts and edge cases.
 
-Verify that measurement data survives write→read cycles and that
-the reader/writer handle edge cases correctly.
+That an exported measurement reads back bit for bit is a property in
+``test_round_trip_properties.py``.
 """
 
 from pathlib import Path
@@ -12,7 +12,6 @@ import pytest
 from core.data_processing.measurement_set import MeasurementSet
 from core.io import load_measurements
 from core.io.formats.csv_reader import CsvReader
-from core.io.formats.measurement_writer import write_measurements_txt
 from core.io.formats.txt import TxtReader
 
 _DATA_DIR = Path(__file__).resolve().parents[2] / 'data'
@@ -33,19 +32,6 @@ class TestSelfDescribingUnits:
 
         ms = MeasurementSet.from_dataframe(df)
         np.testing.assert_allclose(ms.concentrations, [1e-7, 5e-7, 1e-6], rtol=1e-12)
-
-    def test_measurement_writer_txt_round_trips_in_M(self, tmp_path):
-        """A molar MeasurementSet written to TXT reads back unchanged (M)."""
-        ms = MeasurementSet(
-            concentrations=np.array([1e-7, 5e-7, 1e-6]),
-            signals=np.array([[100.0, 200.0, 300.0]]),
-            replica_ids=('0',),
-        )
-        out = tmp_path / 'out.txt'
-        write_measurements_txt(ms, out)
-
-        ms2 = MeasurementSet.from_dataframe(load_measurements(out))
-        np.testing.assert_allclose(ms2.concentrations, ms.concentrations, rtol=1e-12)
 
 
 class TestTxtReader:

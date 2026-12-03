@@ -1,263 +1,26 @@
-"""Relative accuracy of every equilibrium solve, against exact rational arithmetic.
+"""Equilibrium solves at their limits: the app's profile grid, closed-form limits and the NaN sentinel.
 
-The reference is the model's own mass balance written here in
-``fractions.Fraction``: a double converts to a Fraction exactly, so the sign of
-the balance at ``x·(1 ± k·eps)`` is known with certainty, and a returned free
-concentration ``x`` whose two neighbours give opposite signs lies within
-``k·eps`` (relative) of the true root.  No floating-point solver is involved in
-the reference, so the certificate holds at any binding constant, including the
-tight-binding and equivalence-point regimes where a solve converged to an
-absolute tolerance keeps only a few digits.
-
-Tolerances: 8 eps for the root and for the mass balances (the solves stop at
-4 eps), 32 eps for each species (root error times a log-sensitivity of at most
-two, plus the rounding of the three to five operations that form a species),
-16 eps between two independently solved closed-form limits (8 eps each).
+The certified accuracy of every solve over its whole domain is the property of
+``tests/unit/test_equilibrium_properties.py``. Here: every solve of the app's own
+profile grid terminates; the limits where two different solves describe the same
+chemistry agree to 16 eps (8 eps each); and an input no speciation exists for gives
+NaN, never an exception and never a wrong number.
 """
 
 import math
-import random
 import sys
-from fractions import Fraction as F
 
 import numpy as np
 import pytest
 
-from core.models.equilibrium import (
-    competitive_species_point,
-    dba_species,
-    gda_species,
-    h2g_species,
-    hg2_species,
-    ida_species,
-)
+from core.models.equilibrium import dba_species, gda_species, h2g_species, hg2_species, ida_species
 
-EPS = F(sys.float_info.epsilon)
-
-# Binding constants (1/M): the lower and upper default bounds, an ordinary
-# value, and two far beyond the default box.  Totals (M) span the app's nM-mM range.
-CONSTANTS = (1e-8, 1e6, 1e12, 1e20, 1e100)
-TOTALS = (1e-9, 1e-6, 1e-3)
-# Titrant / fixed ratios: absent, 1e3 deficit, either side of equivalence at
-# 1e-9, exact equivalence, 1e3 excess.
-RATIOS = (0.0, 1e-3, 1 - 1e-9, 1.0, 1 + 1e-9, 1e3)
-
-
-# ---------------------------------------------------------------------------
-# Exact-rational reference
-# ---------------------------------------------------------------------------
-
-
-def _host_balance(Kg, Kd, h0, d0, g0):
-    """Competitive host balance ``[H] + [HD] + [HG] − h0`` as a function of free host."""
-    Kg, Kd, h0, d0, g0 = map(F, (Kg, Kd, h0, d0, g0))
-    return lambda h: h + d0 * Kd * h / (1 + Kd * h) + g0 * Kg * h / (1 + Kg * h) - h0
-
-
-def _ligand_balance(K1, K2, core, ligand):
-    """Stepwise 1:2 ligand balance ``l + [CL] + 2·[CL2] − L`` as a function of free ligand."""
-    K1, K2, core, ligand = map(F, (K1, K2, core, ligand))
-    return lambda x: x + core * (K1 * x + 2 * K1 * K2 * x * x) / (1 + K1 * x + K1 * K2 * x * x) - ligand
-
-
-def _one_to_one_balance(K, total, partner):
-    """1:1 balance ``z + [complex] − total`` times ``1 + K·z``: a quadratic in the free ``z``."""
-    K, total, partner = map(F, (K, total, partner))
-    return lambda z: K * z * z + (K * (partner - total) + 1) * z - total
-
-
-def _brackets_root(f, x, k_eps):
-    """True when the exact balance *f* changes sign between ``x·(1 − k·eps)`` and ``x·(1 + k·eps)``."""
-    x, delta = F(x), k_eps * EPS
-    return f(x * (1 - delta)) < 0 < f(x * (1 + delta))
-
-
-def _exact_root(f, x, k_eps):
-    """Root of *f* to 1e-20 relative, by exact bisection of the certified bracket around *x*."""
-    lo, hi = F(x) * (1 - k_eps * EPS), F(x) * (1 + k_eps * EPS)
-    for _ in range(20):
-        mid = (lo + hi) / 2
-        if f(mid) < 0:
-            lo = mid
-        else:
-            hi = mid
-    return (lo + hi) / 2
-
-
-def _assert_close(actual, exact, k_eps, what):
-    assert abs(F(actual) - exact) <= k_eps * EPS * abs(exact), f'{what}: {actual!r} against {float(exact)!r}'
-
-
-def _certify_free(f, x, total, what):
-    """A free concentration is the certified root of its balance (zero when its total is zero)."""
-    if total == 0.0:
-        assert x == 0.0, what
-    else:
-        assert math.isfinite(x) and _brackets_root(f, x, 8), f'{what}: {x!r} is not within 8 eps of the root'
-
-
-def _check_competitive(sp, i, Kg, Kd, h0, d0, g0):
-    """Root certificate, every species and all three mass balances of one competitive point."""
-    what = f'Kg={Kg:g} Kd={Kd:g} h0={h0:g} d0={d0:g} g0={g0:g}'
-    f = _host_balance(Kg, Kd, h0, d0, g0)
-    got = {k: float(sp[k][i]) for k in ('H', 'D', 'G', 'HD', 'HG')}
-    _certify_free(f, got['H'], h0, what)
-    h = _exact_root(f, got['H'], 8)
-    d, g = F(d0) / (1 + F(Kd) * h), F(g0) / (1 + F(Kg) * h)
-    exact = {'H': h, 'D': d, 'G': g, 'HD': F(Kd) * h * d, 'HG': F(Kg) * h * g}
-    for k in exact:
-        _assert_close(got[k], exact[k], 32, f'[{k}] at {what}')
-    _assert_close(F(got['H']) + F(got['HD']) + F(got['HG']), F(h0), 8, f'host balance at {what}')
-    _assert_close(F(got['D']) + F(got['HD']), F(d0), 8, f'dye balance at {what}')
-    _assert_close(F(got['G']) + F(got['HG']), F(g0), 8, f'guest balance at {what}')
-
-
-def _check_stepwise(free_ligand, free_core, single, double, K1, K2, core, ligand):
-    """Root certificate, every species and both mass balances of one 1:2 point."""
-    what = f'K1={K1:g} K2={K2:g} core={core:g} ligand={ligand:g}'
-    f = _ligand_balance(K1, K2, core, ligand)
-    _certify_free(f, free_ligand, ligand, what)
-    x = _exact_root(f, free_ligand, 8)
-    c = F(core) / (1 + F(K1) * x + F(K1) * F(K2) * x * x)
-    for name, got, exact in (
-        ('free ligand', free_ligand, x),
-        ('free core', free_core, c),
-        ('1:1 complex', single, F(K1) * c * x),
-        ('1:2 complex', double, F(K1) * F(K2) * c * x * x),
-    ):
-        _assert_close(got, exact, 32, f'{name} at {what}')
-    _assert_close(F(free_ligand) + F(single) + 2 * F(double), F(ligand), 8, f'ligand balance at {what}')
-    _assert_close(F(free_core) + F(single) + F(double), F(core), 8, f'core balance at {what}')
-
-
-# ---------------------------------------------------------------------------
-# Structured regimes
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize('Kg', CONSTANTS)
-def test_gda_and_ida_speciation_is_exact_to_rounding_in_every_regime(Kg):
-    """Weak to 1e100, nM to mM, deficit / equivalence / excess of either partner.
-
-    The point ``titrant = h0 − fixed`` is the joint equivalence ``d0 + g0 = h0``,
-    where free host is smallest against the totals.
-    """
-    Kd = 1e7
-    for h0 in TOTALS:
-        for fixed_ratio in (0.25, 1.0, 1e3):
-            fixed = fixed_ratio * h0
-            titrant = np.array([r * h0 for r in RATIOS] + [max(h0 - fixed, 0.0)])
-            gda = gda_species(Kg, Kd, h0, titrant, fixed)
-            ida = ida_species(Kg, Kd, h0, fixed, titrant)
-            for i, x in enumerate(titrant):
-                _check_competitive(gda, i, Kg, Kd, h0, float(x), fixed)
-                _check_competitive(ida, i, Kg, Kd, h0, fixed, float(x))
-
-
-@pytest.mark.parametrize('K1', CONSTANTS)
-def test_hg2_and_h2g_speciation_is_exact_to_rounding_in_every_regime(K1):
-    """Both stoichiometric points (L = C and L = 2C), their 1e-9 neighbours and 1e3 excess either way,
-    for equal steps and for a second step far from the first (cooperative or anti-cooperative)."""
-    ligand_per_core = (1e-3, 1 - 1e-9, 1.0, 1 + 1e-9, 2 * (1 - 1e-9), 2.0, 2 * (1 + 1e-9), 1e3)
-    for K2 in (K1, 1e3):
-        for fixed in TOTALS:
-            # HG2: the titrated guest is the ligand, fixed host the core.
-            g0 = np.array([r * fixed for r in ligand_per_core])
-            sp = hg2_species(K1, K2, fixed, g0)
-            for i, x in enumerate(g0):
-                _check_stepwise(*(float(sp[k][i]) for k in ('G', 'H', 'HG', 'HG2')), K1, K2, fixed, float(x))
-            # H2G: fixed host is the ligand, the titrated guest the core.
-            g0 = np.array([fixed / r for r in ligand_per_core])
-            sp = h2g_species(K1, K2, fixed, g0)
-            for i, x in enumerate(g0):
-                _check_stepwise(*(float(sp[k][i]) for k in ('H', 'G', 'HG', 'H2G')), K1, K2, float(x), fixed)
-
-
-@pytest.mark.parametrize('mode', ['HtoD', 'DtoH'])
-def test_dba_speciation_is_exact_to_rounding_in_every_regime(mode):
-    """Both directions up to 1e200 1/M, where the square of the linear coefficient exceeds a double."""
-    for K in (*CONSTANTS, 1e200):
-        for fixed in TOTALS:
-            titrant = np.array([r * fixed for r in RATIOS])
-            sp = dba_species(K, titrant, fixed, mode=mode)
-            fixed_key, titrant_key = ('D', 'H') if mode == 'HtoD' else ('H', 'D')
-            for i, x in enumerate(titrant):
-                x, what = float(x), f'K={K:g} titrant={x:g} fixed={fixed:g} {mode}'
-                free_fixed, free_titrant, hd = (float(sp[k][i]) for k in (fixed_key, titrant_key, 'HD'))
-                f_fixed, f_titrant = _one_to_one_balance(K, fixed, x), _one_to_one_balance(K, x, fixed)
-                _certify_free(f_fixed, free_fixed, fixed, what)
-                _certify_free(f_titrant, free_titrant, x, what)
-                exact_hd = (
-                    F(K) * _exact_root(f_fixed, free_fixed, 8) * (_exact_root(f_titrant, free_titrant, 8) if x else 0)
-                )
-                _assert_close(hd, exact_hd, 32, f'[HD] at {what}')
-                _assert_close(F(free_fixed) + F(hd), F(fixed), 8, f'fixed-species balance at {what}')
-                _assert_close(F(free_titrant) + F(hd), F(x), 8, f'titrant balance at {what}')
-
-
-# ---------------------------------------------------------------------------
-# Seeded random block: constants over the default box and beyond, any ratio
-# ---------------------------------------------------------------------------
-
-
-def _random_constant(rng):
-    return 10 ** rng.uniform(-8, rng.choice((12, 12, 100)))
-
-
-def _random_partner(rng, total):
-    return total * rng.choice((1.0, 1 + 1e-9, 2.0, 10 ** rng.uniform(-3, 3)))
-
-
-def test_random_competitive_roots_are_certified():
-    rng = random.Random(20240917)
-    for _ in range(300):
-        Kg, Kd, h0 = _random_constant(rng), _random_constant(rng), 10 ** rng.uniform(-9, -3)
-        d0, g0 = _random_partner(rng, h0), _random_partner(rng, h0)
-        if rng.random() < 0.25:
-            g0 = max(h0 - d0, 0.0)
-        h = competitive_species_point(Kg, Kd, h0, d0, g0)['H']
-        _certify_free(_host_balance(Kg, Kd, h0, d0, g0), h, h0, f'Kg={Kg!r} Kd={Kd!r} h0={h0!r} d0={d0!r} g0={g0!r}')
-
-
-def test_random_stepwise_roots_are_certified():
-    rng = random.Random(20240918)
-    for _ in range(300):
-        K1, K2, core = _random_constant(rng), _random_constant(rng), 10 ** rng.uniform(-9, -3)
-        ligand = _random_partner(rng, core)
-        what = f'K1={K1!r} K2={K2!r} core={core!r} ligand={ligand!r}'
-        f = _ligand_balance(K1, K2, core, ligand)
-        _certify_free(f, float(hg2_species(K1, K2, core, np.array([ligand]))['G'][0]), ligand, 'HG2 ' + what)
-        _certify_free(f, float(h2g_species(K1, K2, ligand, np.array([core]))['H'][0]), ligand, 'H2G ' + what)
-
-
-def test_random_dba_roots_are_certified():
-    rng = random.Random(20240919)
-    for _ in range(300):
-        K, fixed = 10 ** rng.uniform(-8, rng.choice((12, 12, 300))), 10 ** rng.uniform(-9, -3)
-        x = _random_partner(rng, fixed)
-        sp = dba_species(K, np.array([x]), fixed, mode='HtoD')
-        what = f'K={K!r} titrant={x!r} fixed={fixed!r}'
-        _certify_free(_one_to_one_balance(K, fixed, x), float(sp['D'][0]), fixed, what)
-        _certify_free(_one_to_one_balance(K, x, fixed), float(sp['H'][0]), x, what)
+EPS = sys.float_info.epsilon
 
 
 # ---------------------------------------------------------------------------
 # Termination: an iteration that never stops is a point with no speciation
 # ---------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    'Kg, Kd, h0, d0, g0',
-    [
-        (104712854.80508985, 1e7, 1e-6, 1.379310344827586e-07, 2e-6),
-        (77.9730038274983, 24236.917072128028, 0.0032810889114772805, 0.006370894921627029, 0.0026660639949532853),
-    ],
-)
-def test_a_balance_whose_rounding_floor_is_wider_than_the_step_tolerance_still_has_a_root(Kg, Kd, h0, d0, g0):
-    """At these inputs the rounding error of the balance is 9.0e-16 relative, just above the 8.9e-16
-    step the solve stops at, so only the sign of the balance can say the root has been reached."""
-    got = competitive_species_point(Kg, Kd, h0, d0, g0)['H']
-    _certify_free(_host_balance(Kg, Kd, h0, d0, g0), got, h0, f'Kg={Kg!r} Kd={Kd!r} h0={h0!r} d0={d0!r} g0={g0!r}')
 
 
 def test_every_solve_of_a_profiled_titration_returns_a_number():
@@ -278,7 +41,7 @@ def test_every_solve_of_a_profiled_titration_returns_a_number():
 
 
 def _assert_same(a, b, what):
-    assert abs(a - b) <= 16 * float(EPS) * abs(b), f'{what}: {a!r} against {b!r}'
+    assert abs(a - b) <= 16 * EPS * abs(b), f'{what}: {a!r} against {b!r}'
 
 
 @pytest.mark.parametrize('K', [1e4, 1e12])
@@ -390,21 +153,3 @@ def test_a_speciation_beyond_the_range_of_a_double_is_nan_not_a_wrong_number():
         dba_species(1e305, np.array([1e-12]), 1.0, mode='HtoD'),
     ):
         assert all(np.all(np.isnan(v)) for v in sp.values())
-
-
-def test_constants_whose_product_overflows_still_have_the_speciation_they_have():
-    """K1·K2 passes 1e308 far below the point where the balance does: the root sits near
-    1/sqrt(K1·K2), so K1·K2·l² is of order one there and the speciation is an ordinary double."""
-    for K1, K2, core, ligand in ((1e200, 1e200, 4e-6, 2e-6), (1e200, 1e200, 4e-6, 4e-6), (1e160, 1e160, 1e-6, 1e-6)):
-        what = f'K1={K1!r} K2={K2!r} core={core!r} ligand={ligand!r}'
-        f = _ligand_balance(K1, K2, core, ligand)
-        _certify_free(f, float(hg2_species(K1, K2, core, np.array([ligand]))['G'][0]), ligand, 'HG2 ' + what)
-        _certify_free(f, float(h2g_species(K1, K2, ligand, np.array([core]))['H'][0]), ligand, 'H2G ' + what)
-
-
-def test_a_free_concentration_far_above_its_own_lower_bound_is_solved_for():
-    """The bound h0/(1 + Kd·d0 + Kg·g0) underflows a factor sqrt(Ka·c) below the root at an
-    equivalence point, which says nothing about the root: at Ka·c ≈ 1e302 the root is 1e-157 M."""
-    for Kd, h0, d0 in ((1e308, 1e-6, 1e-6), (5e307, 1e-6, 1e-6)):
-        got = competitive_species_point(0.0, Kd, h0, d0, 0.0)['H']
-        _certify_free(_host_balance(0.0, Kd, h0, d0, 0.0), got, h0, f'Kd={Kd!r} h0={h0!r} d0={d0!r}')

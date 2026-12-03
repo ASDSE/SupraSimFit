@@ -9,9 +9,8 @@ and the random error of each titrant addition:
 - :meth:`errors` hands on what the inputs state — fixed ones left out, a percentage in
   percent and an absolute σ or range in the input's own base unit — plus the shared
   sources in the order stated and the additions entry;
-- choosing another kind or unit carries the numbers over (σ = s ↔ range −s..+s, percent
-  ↔ the input's unit through its entered value), a range becomes the σ of half its width,
-  and the number used is the number shown;
+- choosing another kind or unit carries the numbers over and the number used is the number
+  shown — properties in ``tests/unit/test_round_trip_properties.py``;
 - a conversion that needs an entered value above 0 waits for one, and blocks the fit
   meanwhile;
 - a statement no fit could use is a problem naming its input or source, every one at once;
@@ -26,7 +25,6 @@ import pytest
 from core.assays.registry import AssayType
 from core.pipeline.inputs import TITRANT, AdditionError, ErrorModel, InputSpec, SharedSource, SpecKind
 from core.units import Q_
-from gui.plotting.labels import THIN
 from gui.uncertainty import UncertaintyForm
 
 _KA_DYE = 16.8e6  # M⁻¹, the Kₐ,dye set in the conditions form
@@ -95,41 +93,6 @@ def test_errors_leave_fixed_inputs_out_and_hand_on_what_each_input_states():
     _assert_spec(specs['d0'], InputSpec.interval_abs(5.7e-6, 6.2e-6))
 
 
-@pytest.mark.parametrize(
-    ('start', 'kind', 'relative', 'expected'),
-    [
-        # σ = 5 % of Kₐ,dye = 16.8e6 M⁻¹, stated four ways.
-        (InputSpec.sigma_pct(5.0), SpecKind.INTERVAL, True, InputSpec.interval_pct(-5.0, 5.0)),
-        (InputSpec.sigma_pct(5.0), SpecKind.SIGMA, False, InputSpec.sigma_abs(0.84e6)),
-        (InputSpec.sigma_abs(0.84e6), SpecKind.SIGMA, True, InputSpec.sigma_pct(5.0)),
-        (InputSpec.interval_abs(15.96e6, 17.64e6), SpecKind.INTERVAL, True, InputSpec.interval_pct(-5.0, 5.0)),
-        # A lopsided range keeps its ends in the other unit; as a σ it keeps half its width.
-        (InputSpec.interval_pct(-6.0, 4.0), SpecKind.INTERVAL, False, InputSpec.interval_abs(15.792e6, 17.472e6)),
-        (InputSpec.interval_pct(-6.0, 4.0), SpecKind.SIGMA, True, InputSpec.sigma_pct(5.0)),
-        (InputSpec.interval_abs(15.792e6, 17.472e6), SpecKind.SIGMA, False, InputSpec.sigma_abs(0.84e6)),
-    ],
-)
-def test_choosing_another_kind_or_unit_carries_the_numbers_over(start, kind, relative, expected):
-    form = _ida()
-    form.set_spec('Ka_dye', start)
-
-    form.choose_kind('Ka_dye', kind)
-    form.state_in('Ka_dye', relative)
-
-    _assert_spec(form.spec('Ka_dye'), expected)
-
-
-def test_the_number_used_is_the_number_shown():
-    """A conversion is written to a field's six figures, and the uncertainty used is read back from what is written."""
-    form = _ida()
-    form.set_spec('h0', InputSpec.sigma_abs(2e-9))  # 0.002 µM
-
-    form.state_in('h0', True)
-
-    assert form.entry('h0').texts == ('0.0465116',)  # 2e-9 / 4.3e-6, to six figures
-    assert form.spec('h0') == InputSpec.sigma_pct(0.0465116)
-
-
 def test_the_titrant_is_stated_in_percent_only():
     form = _ida()
     form.choose_kind(TITRANT, SpecKind.SIGMA)
@@ -161,30 +124,6 @@ def test_a_conversion_needing_an_entered_value_waits_for_one_and_blocks_the_fit_
     assert form.problems() == [
         '[Host]₀ is 0 in the conditions, so an uncertainty in its unit cannot be used: set [Host]₀ above 0 first.'
     ]
-
-
-def test_percent_to_unit_uses_the_value_entered_in_the_conditions():
-    """σ = 5 % of [Host]₀ = 10 µM is 0.5 µM, not 5 % of the form's default."""
-    form = _ida()
-    form.set_conditions(_conditions(h0=10e-6), _UNITS)
-    form.choose_kind('h0', SpecKind.SIGMA)
-
-    form.state_in('h0', False)
-    _assert_spec(form.spec('h0'), InputSpec.sigma_abs(0.5e-6))
-    form.choose_kind('h0', SpecKind.INTERVAL)
-    _assert_spec(form.spec('h0'), InputSpec.interval_abs(9.5e-6, 10.5e-6))
-
-
-def test_an_amount_in_a_unit_is_written_again_when_the_condition_changes_unit():
-    """The amount stays the same quantity: 0.2 µM reads 200 nM once [Host]₀ is shown in nM."""
-    form = _ida()
-    form.set_spec('h0', InputSpec.sigma_abs(0.2e-6))
-    assert form.entry('h0').texts == ('0.2',)
-
-    form.set_conditions(_conditions(), {**_UNITS, 'h0': 'nM'})
-
-    assert form.entry('h0').texts == ('200',)
-    _assert_spec(form.spec('h0'), InputSpec.sigma_abs(0.2e-6))
 
 
 def test_a_conversion_waiting_for_an_entered_value_names_the_kind_and_unit_asked_for():
@@ -242,30 +181,6 @@ def test_an_amount_that_cannot_be_read_is_never_replaced_by_a_switch():
     form.edit('h0', 0, '12.5')
     form.choose_kind('h0', SpecKind.INTERVAL)
     _assert_spec(form.spec('h0'), InputSpec.interval_pct(-12.5, 12.5))
-
-
-def test_a_condition_shown_in_another_unit_leaves_the_stated_uncertainty_exactly_as_it_was():
-    """Only the text is written again: the model a fit was made with still matches, digit for digit."""
-    form = _ida()
-    form.choose_kind('h0', SpecKind.SIGMA)
-    form.state_in('h0', False)
-    form.edit('h0', 0, '0.215')
-    before = form.errors()
-
-    form.set_conditions(_conditions(), {**_UNITS, 'h0': 'nM'})
-    assert form.entry('h0').texts == ('215',)
-    assert form.errors() == before
-
-    # Every figure typed survives a round trip through other units.
-    form.edit('h0', 0, '123.456')  # nM
-    before = form.errors()
-    form.set_conditions(_conditions(), _UNITS)
-    assert form.entry('h0').texts == ('0.123456',)
-    form.set_conditions(_conditions(), {**_UNITS, 'h0': 'M'})
-    assert form.entry('h0').texts == (f'1.23456{THIN}×{THIN}10⁻⁷',)
-    form.set_conditions(_conditions(), {**_UNITS, 'h0': 'nM'})
-    assert form.entry('h0').texts == ('123.456',)
-    assert form.errors() == before
 
 
 def test_an_input_that_cannot_vary_is_not_counted_as_varying():

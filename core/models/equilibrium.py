@@ -90,7 +90,7 @@ MODEL_ARITHMETIC: int = 2
 # balances carry a rounding error of 2-3 eps relative to x·f′(x), so a smaller
 # step is rounding noise; 4 eps is also the tightest relative tolerance scipy's
 # bracketing solvers accept.  Every returned root is bracketed by exact
-# rational arithmetic within 4 eps (tests/unit/test_equilibrium_precision.py
+# rational arithmetic within 4 eps (tests/unit/test_equilibrium_properties.py
 # asserts 8).  It is where a solve stops, not what makes it stop: the rounding
 # error reaches 4.07 eps at some inputs, so the sign of the balance is what ends
 # the iteration (see :func:`_competitive_free_host`).
