@@ -279,10 +279,10 @@ Format: `<type>: <subject>` — types: `feat`, `fix`, `refactor`, `chore`, `docs
 
 ## Pull Request Descriptions
 
-Write PR descriptions for a human reviewer, not as a changelog of the diff. Briefly cover:
-- **Why** — the need, bug, or pain point this addresses (link the issue with `Closes #N`).
-- **What changed** — the gist at a high level, not a file-by-file account; the diff already shows the code.
-- **How to verify** — what a reviewer can do to confirm it works (a command, a UI action, a test to run).
-- **Anything to flag** — a tradeoff, a follow-up, a risk, or a screenshot for UI changes.
+A PR description is written for a human reviewer, not as a changelog of the diff: about 10–15 lines under four headings.
+- **Why** — the user-visible or scientific problem, in 1–2 sentences (link the issue with `Closes #N`).
+- **What changed** — 3–5 bullets at the level of behaviour; the diff already shows the code.
+- **How to verify** — one command or one UI step.
+- **Anything to flag** — a tradeoff, a follow-up, a risk, or a screenshot for UI changes; only when real.
 
-These are guidelines, not a rigid template — a few clear sentences beat an exhaustive checklist; omit what doesn't apply.
+It leaves out who found the problem (a review, audit, session or agent), what is still running or will be added later, file-by-file, test-by-test or seed-by-seed accounts, and tables unless a single result is the point of the PR. Evidence — validation numbers, deletion lists, long reasoning — goes in a PR comment or in a document the PR links.
