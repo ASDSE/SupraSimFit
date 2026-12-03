@@ -221,7 +221,11 @@ def test_the_reference_takes_its_best_fit_from_the_lower_of_two_basins():
     assay = ASSAY_CLASSES[AssayType.GDA](
         x_data=Q_(np.array(stored['titrant']), 'M'), y_data=Q_(signals.mean(axis=0), 'au'), **conditions
     )
-    low, _ = reference_intervals(assay, signals, ErrorModel(), 200, 'GDA,K=1000,n=12,noise=0.01')['Ka_guest']
+    # The exhaustive computation held the offset at or above zero, the raw-signal choice, so the reference is too.
+    floor = {**float_bounds(assay), 'I0': (0.0, np.inf)}
+    low, _ = reference_intervals(assay, signals, ErrorModel(), 200, 'GDA,K=1000,n=12,noise=0.01', bounds=floor)[
+        'Ka_guest'
+    ]
     assert abs(np.log10(low) - 7.0970199) <= AGREEMENT_DECADES
 
 
