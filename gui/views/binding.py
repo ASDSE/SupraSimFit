@@ -138,9 +138,10 @@ class _BoundRow:
             field.setAccessibleName(f'{edge} bound of {entry.name}' + (f' ({unit})' if unit else ''))
             field.typed.connect(lambda text, index=index: view._edit(lambda f: f.edit_bound(key, index, text), False))
             self.fields.append(field)
-        if entry.may_be_unbounded:
-            self.fields[1].editor.setPlaceholderText('no limit')
-            self.fields[1].setToolTip('Leave empty for no upper limit.')
+        for side, (field, edge) in enumerate(zip(self.fields, ('lower', 'upper'), strict=True)):
+            if entry.may_be_unbounded(side):
+                field.editor.setPlaceholderText('no limit')
+                field.setToolTip(f'Leave empty for no {edge} limit.')
         self.unit = C.label(unit, 'body', 'secondary')
         self.unit.setFixedWidth(COL_UNIT)
         self.problem = C.Problem(t)

@@ -50,7 +50,6 @@ from gui.plotting.labels import (
     fmt_unit_pretty,
     fmt_value,
     not_run_reason,
-    offset_note,
     one_step_sentence,
     own_estimates,
     region_sentence,
@@ -136,11 +135,11 @@ _OPEN_ADVICE = {
     ),
 }
 
-#: Said of a side the binding model cannot be solved past. The edge is where the
-#: arithmetic stops, not where the data stop, so more points cannot move it.
+#: Said of a side past which the binding model has no fit the engine resolves:
+#: the data do not bound Ka there.
 _UNSOLVABLE_NOTE = (
-    'the binding model has no solution past this value, so the profile stops there rather than at a limit the '
-    'data set. More measurements cannot close this side.'
+    'the binding model has no fit the app can resolve past this value — the equilibrium cannot be computed there, or matching the data would need a species brightness at least 10⁸ times the measured signal — '
+    'so the profile stops there rather than at a limit the data set.'
 )
 
 #: Said of a side that closes only because the other binding constant has
@@ -482,7 +481,7 @@ def export_results_csv(results: list[FitResult], path: str | Path, *, replica_id
     An empty cell is a number there is none of, never a stand-in for one. The
     interval columns are filled for every binding constant the fit was free to
     move: its ends, whether each side is open, whether an open side is open
-    because the binding model has no solution past it, which other binding
+    because the binding model has no fit the app resolves past it, which other binding
     constant's bound ends it, and whether the accepted values come in separate
     stretches. The end of an open side is empty — the profile stopped at the
     search box there, which is not a limit — and ``ci_open_low`` /
@@ -938,10 +937,10 @@ def export_results_txt(results: list[FitResult], path: str | Path, *, replica_id
         for sentence in [*widening_sentences(specs, result, lambda key: key), *([region] if region else [])]:
             lines.append('')
             lines.extend(_wrapped(sentence))
-        for note in (fmt_bound_note(parameters_on_bound(result)), offset_note(result)):
-            if note:
-                lines.append('')
-                lines.extend(_wrapped(note))
+        bound_note = fmt_bound_note(parameters_on_bound(result))
+        if bound_note:
+            lines.append('')
+            lines.extend(_wrapped(bound_note))
         lines.append('')
 
         lines.extend(_input_uncertainty_block(result))

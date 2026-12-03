@@ -321,7 +321,7 @@ def test_an_open_side_says_what_it_stops_at_and_what_would_close_it():
     assert text.startswith('Kₐ HG₂: the data cannot rule out a higher value. It reaches the bound of 8.00')
     assert text.endswith('or a lower fixed concentration, would pin it down.')
     (text,) = _titles(unsolvable)['Open sides']
-    assert 'cannot be solved past' in text and 'pin it down' not in text
+    assert 'has no fit the app can resolve' in text and 'pin it down' not in text
     (text,) = _titles(limited)['Open sides']
     assert 'only because Kₐ HG cannot go past its bound' in text and 'pin it down' not in text
 

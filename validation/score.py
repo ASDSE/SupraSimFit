@@ -26,6 +26,7 @@ from core.pipeline.fit_pipeline import FitConfig, FitResult, fit_measurement_set
 from core.pipeline.profile import JointRegion, fit_profile
 from core.pipeline.reporting import reports_conditional
 from core.pipeline.varpro import FitRefused, KaInterval, Projection
+from core.units import Q_
 from validation.generate import Dataset, dataset
 from validation.scenarios import Scenario
 
@@ -235,6 +236,11 @@ def _weight_ratio(weights: np.ndarray | None) -> float:
     return 1.0 if weights is None else float(weights.max() / weights.min())
 
 
+def _offset_floor(scenario: Scenario) -> dict[str, tuple] | None:
+    """The bounds a fit of *scenario* is given beside the defaults: a floor of zero under the offset, where it states one."""
+    return {'I0': (Q_(0.0, 'au'), Q_(np.inf, 'au'))} if scenario.offset_floor else None
+
+
 def score(scenario: Scenario, seed: int) -> dict[str, Any]:
     """Generate one dataset, fit it as the application does, and score the fit against its truth.
 
@@ -280,7 +286,7 @@ def score(scenario: Scenario, seed: int) -> dict[str, Any]:
     data = dataset(scenario, seed)
 
     def work() -> dict[str, Any]:
-        config = FitConfig(per_replica=False, errors=scenario.error_model)
+        config = FitConfig(per_replica=False, errors=scenario.error_model, custom_bounds=_offset_floor(scenario))
         fit_started = time.perf_counter()
         result = fit_measurement_set(
             measurement_set(data),
@@ -331,7 +337,7 @@ def score(scenario: Scenario, seed: int) -> dict[str, Any]:
             'refit': result.point_weights is not None,
             't_fit': t_fit,
         }
-        if scenario.dilution is not None or scenario.shared_sources:
+        if scenario.dilution is not None or scenario.shared_sources or scenario.offset is not None:
             # What a titration measured with diluted totals, or with one error
             # common to several inputs, does to the estimate itself: the signed
             # error of log10 Ka, in decades, beside the interval's coverage.

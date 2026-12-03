@@ -159,6 +159,14 @@ def _ida_reference(assay, projection, k: float, weights=None) -> float:
     def objective(z: np.ndarray) -> float:
         ka_dye, h0, d0, scale = entered * (1.0 + sigma * z)
         species = ida_species(k, ka_dye, h0, d0, scale * x)
+        if np.isneginf(lb[0]) and not np.isfinite(ub).any() and not lb[1:].any():
+            # Default bounds: [D] = d0 - [HD], so the signal is (I0 + I_D d0) + (I_HD - I_D) [HD], and with the offset
+            # free and both coefficients at or above zero every offset and contrast is reachable. The bounded solve
+            # is then the plain least squares on the offset and [HD].
+            columns = np.column_stack([np.ones(x.size), species['HD']])
+            return x.size * np.log(
+                _reference_ssr(columns, y, np.full(2, -np.inf), np.full(2, np.inf), weights)
+            ) + float(z @ z)
         columns = np.column_stack([np.ones(x.size), species['D'], species['HD']])
         return x.size * np.log(_reference_ssr(columns, y, lb, ub, weights)) + float(z @ z)
 

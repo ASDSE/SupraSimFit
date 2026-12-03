@@ -110,13 +110,16 @@ class AssayMetadata:
     default_bounds : Dict[str, Tuple[Quantity, Quantity]]
         Default ``(lower, upper)`` bounds keyed by parameter name.
         :meth:`BaseAssay.get_default_bounds` returns a copy of this dict;
-        the pipeline merges any custom bounds over it. A signal offset or
-        coefficient of a binding model is bounded below by zero, which is
-        physical, and has no default upper bound: its size follows the gain of
-        the instrument and the concentration scale, so any finite default would
-        make the fit and its interval depend on the units the same titration
-        happens to be recorded in. A finite bound on one is something the user
-        knows and enters.
+        the pipeline merges any custom bounds over it. The signal offset of a
+        binding model has no default bound: subtracting a blank or a reference,
+        or normalising, shifts the signal by a constant, which moves only the
+        offset and can take it below zero. A signal coefficient is bounded
+        below by zero: those maps scale the signal by a positive factor, which
+        never changes a coefficient's sign. Neither has a default upper bound:
+        its size follows the gain of the instrument and the concentration
+        scale, so any finite default would make the fit and its interval depend
+        on the units the same titration happens to be recorded in. A finite
+        bound on one is something the user knows and enters.
     log_scale_keys : Tuple[str, ...]
         Parameter names searched on a log₁₀ scale: the association
         constants, which span many orders of magnitude (e.g. ``Ka_dye``,
@@ -165,7 +168,7 @@ ASSAY_REGISTRY: Dict[AssayType, AssayMetadata] = {
         y_label='Signal',
         default_bounds={
             'Ka_guest': (Q_(1e-8, '1/M'), Q_(1e12, '1/M')),
-            'I0': (Q_(0, 'au'), Q_(math.inf, 'au')),
+            'I0': (Q_(-math.inf, 'au'), Q_(math.inf, 'au')),
             'I_dye_free': (Q_(0, 'au/M'), Q_(math.inf, 'au/M')),
             'I_dye_bound': (Q_(0, 'au/M'), Q_(math.inf, 'au/M')),
         },
@@ -187,7 +190,7 @@ ASSAY_REGISTRY: Dict[AssayType, AssayMetadata] = {
         y_label='Signal',
         default_bounds={
             'Ka_guest': (Q_(1e-8, '1/M'), Q_(1e12, '1/M')),
-            'I0': (Q_(0, 'au'), Q_(math.inf, 'au')),
+            'I0': (Q_(-math.inf, 'au'), Q_(math.inf, 'au')),
             'I_dye_free': (Q_(0, 'au/M'), Q_(math.inf, 'au/M')),
             'I_dye_bound': (Q_(0, 'au/M'), Q_(math.inf, 'au/M')),
         },
@@ -209,7 +212,7 @@ ASSAY_REGISTRY: Dict[AssayType, AssayMetadata] = {
         y_label='Signal',
         default_bounds={
             'Ka_dye': (Q_(1e-8, '1/M'), Q_(1e12, '1/M')),
-            'I0': (Q_(0, 'au'), Q_(math.inf, 'au')),
+            'I0': (Q_(-math.inf, 'au'), Q_(math.inf, 'au')),
             'I_dye_free': (Q_(0, 'au/M'), Q_(math.inf, 'au/M')),
             'I_dye_bound': (Q_(0, 'au/M'), Q_(math.inf, 'au/M')),
         },
@@ -231,7 +234,7 @@ ASSAY_REGISTRY: Dict[AssayType, AssayMetadata] = {
         y_label='Signal',
         default_bounds={
             'Ka_dye': (Q_(1e-8, '1/M'), Q_(1e12, '1/M')),
-            'I0': (Q_(0, 'au'), Q_(math.inf, 'au')),
+            'I0': (Q_(-math.inf, 'au'), Q_(math.inf, 'au')),
             'I_dye_free': (Q_(0, 'au/M'), Q_(math.inf, 'au/M')),
             'I_dye_bound': (Q_(0, 'au/M'), Q_(math.inf, 'au/M')),
         },
@@ -271,7 +274,7 @@ ASSAY_REGISTRY: Dict[AssayType, AssayMetadata] = {
         default_bounds={
             'Ka_HG': (Q_(1e-8, '1/M'), Q_(1e12, '1/M')),
             'Ka_HG2': (Q_(1e-8, '1/M'), Q_(1e12, '1/M')),
-            'I0': (Q_(0, 'au'), Q_(math.inf, 'au')),
+            'I0': (Q_(-math.inf, 'au'), Q_(math.inf, 'au')),
             'I_G': (Q_(0, 'au/M'), Q_(math.inf, 'au/M')),
             # Free-host signal coefficient: pinned to zero by default
             # (no signal from free host); widen these bounds to fit it.
@@ -301,7 +304,7 @@ ASSAY_REGISTRY: Dict[AssayType, AssayMetadata] = {
         default_bounds={
             'Ka_HG': (Q_(1e-8, '1/M'), Q_(1e12, '1/M')),
             'Ka_H2G': (Q_(1e-8, '1/M'), Q_(1e12, '1/M')),
-            'I0': (Q_(0, 'au'), Q_(math.inf, 'au')),
+            'I0': (Q_(-math.inf, 'au'), Q_(math.inf, 'au')),
             'I_G': (Q_(0, 'au/M'), Q_(math.inf, 'au/M')),
             # Free-host signal coefficient: pinned to zero by default
             # (no signal from free host); widen these bounds to fit it.

@@ -273,8 +273,12 @@ def reference_intervals(
     stream: str,
     weights: np.ndarray | None = None,
     inflation: Mapping[str, float] | None = None,
+    bounds: Mapping[str, tuple[float, float]] | None = None,
 ) -> dict[str, tuple[float, float]] | None:
     """95 % interval per free Ka, computed from the model's species by machinery of its own.
+
+    Every parameter is searched or solved inside *bounds*, in canonical units, and
+    inside the app's defaults (:func:`float_bounds`) where *bounds* is omitted.
 
     Every row of *signals* is an observation: one coefficient set is fitted to
     all ``N = m·n`` points at each Ka. Handed the average of the replicates it
@@ -392,7 +396,7 @@ def reference_intervals(
     specs = errors.specs
     meta = assay.registry_metadata
     keys = assay.parameter_keys
-    bounds = float_bounds(assay)
+    bounds = float_bounds(assay) if bounds is None else dict(bounds)
     ka_keys = [k for k in keys if k.startswith('Ka')]
     coef_keys = [k for k in keys if k not in ka_keys]
     lb = np.array([bounds[k][0] for k in coef_keys])
@@ -443,8 +447,23 @@ def reference_intervals(
             free = free * root[:, np.newaxis]
         scale = np.linalg.norm(free, axis=0)
         scale[scale == 0] = 1.0
-        sol = lsq_linear(free / scale, target, bounds=(lb[~pinned] * scale, ub[~pinned] * scale), method='bvls')
-        return columns, free, scale, sol.x, target
+        box = (lb[~pinned] * scale, ub[~pinned] * scale)
+        # The solve is made on the singular directions above the columns' rounding (max(m, n) eps), the solution
+        # moved along each one left out to its point nearest the origin the box allows; a fit with a species term
+        # over 1 / _RANK_RTOL times the signal's variation cancels terms the design cannot resolve, and has no solution.
+        u, sv, vt = np.linalg.svd(free / scale, full_matrices=False)
+        keep = sv > sv[0] * max(free.shape) * np.finfo(float).eps
+        tol = np.sqrt(_R2_RESOLUTION) * _RANK_RTOL * variation
+        x = lsq_linear(sv[keep, None] * vt[keep], u[:, keep].T @ target, bounds=box, method='bvls', tol=tol).x
+        for v in vt[~keep]:
+            with np.errstate(divide='ignore', invalid='ignore'):
+                steps = np.stack([(x - box[0]) / v, (x - box[1]) / v])
+            feasible = np.sort(np.where(v != 0, steps, np.array([[-np.inf], [np.inf]])), axis=0)
+            x = x - np.clip(x @ v, feasible[0].max(), feasible[1].min()) * v
+        is_species = np.array([k in meta.signal_species for k in coef_keys])[~pinned]
+        if (np.abs(x[is_species]) > variation / _RANK_RTOL).any():
+            return None
+        return columns, free, scale, x, target
 
     def residual(ka: dict[str, float], coords: np.ndarray) -> np.ndarray | None:
         solved = bounded(ka, coords)

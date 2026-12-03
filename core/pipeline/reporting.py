@@ -6,7 +6,7 @@ replicates' own fits. The Fit results view, the caption of its saved figure
 and the TXT/CSV exports all render from it. Beside it are the questions a view asks of
 a result: whether its headline is the fit at the entered inputs
 (:func:`reports_conditional`), which signal parameters ended on a bound
-(:func:`parameters_on_bound`, :func:`offsets_held_at_zero`) and which
+(:func:`parameters_on_bound`) and which
 replicates it was given and used (:func:`input_replica_ids`,
 :func:`fit_replica_ids`). Each reads only what the result records, so it holds
 for a result imported from a file as for one fitted now.
@@ -170,52 +170,32 @@ def parameters_on_bound(result: FitResult) -> Dict[str, Quantity]:
     """Signal parameters the fit ended on a bound the user entered, each with that bound.
 
     A signal parameter is solved inside its bounds, so one that ends on a
-    bound may be held there against the data and the curve with it. Zero, the
-    physical lower limit of every signal parameter, is not reported, and
-    neither is a parameter held fixed by equal bounds. A binding constant on a
-    bound shows as an open side of its interval instead. Read from the
-    parameters and the bounds the result records — a number, or ``None`` for
-    a bound with no limit — so it holds for an imported result too.
-    """
-    ka_keys = _binding_constant_keys(result)
-    hits: Dict[str, Quantity] = {}
-    for key, (lo, hi, unit) in (result.fit_config.get('custom_bounds') or {}).items():
-        if key in ka_keys or key not in result.parameters or lo == hi:
-            continue
-        value = float(result.parameters[key].to(unit).magnitude)
-        for bound in (lo, hi):
-            if bound is not None and bound != 0.0 and np.isclose(value, bound, rtol=1e-12, atol=0.0):
-                hits[key] = Q_(bound, unit)
-    return hits
-
-
-def offsets_held_at_zero(result: FitResult) -> List[str]:
-    """Signal offsets the fit left on a lower bound of zero, the registry's floor for an offset.
-
-    A zero floor is right for a signal that includes its blank, and holds the
-    offset against the data when the blank was subtracted before the fit. The
-    bound is the one the fit was given where the result records it, the
-    registry's default otherwise; an offset pinned by equal bounds is held on
-    purpose and not reported. The bounded solve clips a coefficient to its
-    bound, so an offset held there is exactly zero.
+    bound may be held there against the data and the curve with it. A bound
+    the user entered is one that differs from the registry's default on its
+    side: the default floor of zero under a signal coefficient is where the
+    coefficient's sign ends, not something entered, and is not reported;
+    a floor of zero entered under the signal offset, whose default has none,
+    is. A parameter held fixed by equal bounds is not reported either, and a
+    binding constant on a bound shows as an open side of its interval
+    instead. Read from the parameters and the bounds the result records — a
+    number, or ``None`` for a bound with no limit — so it holds for an
+    imported result too.
     """
     try:
         meta = ASSAY_REGISTRY[AssayType[result.assay_type]]
     except KeyError:
-        return []
-    recorded = result.fit_config.get('custom_bounds') or {}
-    held = []
-    for key, kind in meta.param_kinds.items():
-        if kind is not ParamKind.SIGNAL_OFFSET or key not in result.parameters:
+        return {}
+    hits: Dict[str, Quantity] = {}
+    for key, (lo, hi, unit) in (result.fit_config.get('custom_bounds') or {}).items():
+        kind = meta.param_kinds.get(key)
+        if kind is ParamKind.BINDING_CONSTANT or kind is None or key not in result.parameters or lo == hi:
             continue
-        if key in recorded:
-            lo, hi, unit = recorded[key]
-        else:
-            low, high = meta.default_bounds[key]
-            lo, hi, unit = float(low.magnitude), float(high.magnitude), str(low.units)
-        if lo == 0.0 and hi != lo and float(result.parameters[key].to(unit).magnitude) <= 0.0:
-            held.append(key)
-    return held
+        value = float(result.parameters[key].to(unit).magnitude)
+        defaults = (float(bound.to(unit).magnitude) for bound in meta.default_bounds[key])
+        for bound, default in zip((lo, hi), defaults):
+            if bound is not None and bound != default and np.isclose(value, bound, rtol=1e-12, atol=0.0):
+                hits[key] = Q_(bound, unit)
+    return hits
 
 
 def summarize_parameters(result: FitResult) -> List[ParameterSummary]:
