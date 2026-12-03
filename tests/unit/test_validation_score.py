@@ -490,15 +490,17 @@ def test_a_row_without_a_reference_carries_the_keys_of_the_question_it_was_asked
 
 def test_a_pooling_row_carries_the_three_intervals_its_table_reads():
     """The table sets pooling against averaging and weighting against equal weights, all on one dataset."""
-    row = pooling_row(REPLICATED, 0)
+    # Eight replicates, enough for the law to weight the points.
+    replicated = replace_replicates(REPLICATED, 8)
+    row = pooling_row(replicated, 0)
     assert row['refused'] is None and row['error'] is None
     assert set(row['engine_covers']) == set(row['ref_covers']) == set(row['equal_covers'])
     for key, width in row['engine_width'].items():
         assert width > 0 and row['ref_width'][key] > 0 and row['equal_width'][key] > 0
         assert isinstance(row['equal_covers'][key], bool)
     # The weighted fit of the average and the unweighted one are different
-    # fits wherever the replicates showed a law.
-    assert noise_law(dataset(REPLICATED, 0).signals).share > 0.0
+    # fits wherever the law weights the points.
+    assert noise_law(dataset(replicated, 0).signals).weighted
     assert row['engine_width'] != row['equal_width']
 
 

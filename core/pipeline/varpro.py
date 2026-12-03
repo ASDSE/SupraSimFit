@@ -498,8 +498,11 @@ class KaInterval:
     inflation_undefined: bool = False
 
     def to_dict(self) -> dict:
-        """Every field, as written to a results file."""
-        return asdict(self)
+        """Every field, as written to a results file; ``inflation_undefined`` only where it is true."""
+        d = asdict(self)
+        if not self.inflation_undefined:
+            del d['inflation_undefined']
+        return d
 
     @classmethod
     def from_dict(cls, d: dict) -> 'KaInterval':

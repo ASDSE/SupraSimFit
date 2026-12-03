@@ -493,10 +493,10 @@ def test_a_file_records_the_noise_law_its_fit_was_weighted_by(aware_data):
     assert released.noise.basis is NoiseBasis.REPLICATES
     assert released.noise.n_replicates == 3
     # A law between the two extremes: a floor in au and a part proportional to
-    # the signal, so the weights really vary across the titration.
+    # the signal, and the weights the fit ran with vary across the titration.
     assert 0.0 < released.noise.share < 1.0
-    weights = released.noise.weights(np.asarray(aware_data.signals).mean(axis=0))
-    assert weights.max() > 2 * weights.min()
+    weights = released.point_weights
+    assert weights is not None and weights.max() > 2 * weights.min()
 
 
 def test_a_file_of_this_layout_without_a_noise_law_is_imported_and_verified(aware_data):
