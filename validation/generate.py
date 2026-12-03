@@ -178,7 +178,11 @@ def _truth(
     contrast = rng.uniform(*LOG_CONTRAST) * (1 if rng.integers(2) else -1)
     free = 10 ** rng.uniform(6, 8)
     bound = free * 10**contrast
-    x = np.linspace(span * conc / scenario.n_points, span * conc, scenario.n_points)
+    x = (
+        np.geomspace(span * conc * 10.0**-scenario.titrant_decades, span * conc, scenario.n_points)
+        if scenario.titrant_decades
+        else np.linspace(span * conc / scenario.n_points, span * conc, scenario.n_points)
+    )
 
     if assay in COMPETITIVE:
         ratio = float(rng.choice([0.01, 1.0, 100.0])) if scenario.ratio is None else scenario.ratio

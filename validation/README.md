@@ -63,8 +63,11 @@ misfit tests and the conflict statistic say, what the replicates showed about th
 (`noise_share`, `noise_basis` — the share of the variance that grows with the signal, and what
 the law was read from — `share_set`, the range of shares the replicates allow, `weight_ratio`,
 the largest weight the law gives at the measured means over its smallest, `fit_weight_ratio`, the
-same of the weights the fit ran with, and `refit`, whether those were read off the fitted curve of
-a first fit), and the wall time. Each interval carries its edges, whether it is open and whether
+same of the weights the fit ran with, and `refit`, whether the law weighted the points — its 99 %
+share set excludes zero — so that the fit was made again with weights read off the curve of a
+first, unweighted fit), and the wall time. `noise-law-efficiency` adds `equal`, the same average fitted
+with every point counted equally and cut at the plain F test, and `signal_range`, the smallest true
+signal over the largest. Each interval carries its edges, whether it is open and whether
 its lower side is (`open_low`), `inflation`, the factor its cut-off was widened by — exactly 1
 where nothing widened it — and `one_step_p`: for the second constant of a two-step model, the
 p-value of the one-step model that sets it to zero, which is what decides whether that constant is
@@ -380,6 +383,13 @@ noise-law-coverage     188 cases                                95 % interval
   regimes; with whole replicates differing by a scale factor of three percent; and for the two-step
   model under the same noise at 12 points.
 
+noise-law-efficiency   72 cases                                 95 % interval
+  Weighting the points by the noise law the replicates show, only where they reject constant noise
+  at 99 %, keeps the reported interval at its level and never makes the estimate worse than the
+  same data fitted unweighted under constant noise: GDA, IDA and DBA dye-to-host at 15 points,
+  two, three, five and eight replicates, a wide and a moderate signal range, under constant, mixed
+  and proportional noise.
+
 noise-law-lof-null     reads 188 cases of noise-law-coverage    5 % test
   On the same replicated titrations, every one of which the model does describe, the lack-of-fit
   test calls the model inadequate about as often as its level allows — with the fit weighted by the
@@ -529,9 +539,10 @@ estimated, and the summary and the plot guide say so.
 `noise-law-coverage` spans constant, proportional and mixed noise at two, three and eight
 replicates and 8 and 20 points and at four replicates and 12 points for every one-Ka assay in the
 medium and strong regimes, the lamp case beside them, and the two-step model at 12 points. Where
-the law gives the signal a share above zero the fit is weighted by the law at the fitted curve of a
-first fit and its interval is widened to hold for every share the replicates allow; the rows say how
-often that happened (`refit`), how wide that range of shares was (`share_set_width`) and by what
+the replicates reject constant noise — the law's 99 % share set excludes zero — the fit is weighted
+by the law at the fitted curve of a first, unweighted fit, and weighted or not its interval is
+widened to hold for every share the replicates allow; the rows say how often the law weighted the
+points (`refit`), how wide that range of shares was (`share_set_width`) and by what
 factor each interval was widened (`inflation.KEY`). A law read at the measured means of few
 replicates can weight some points a thousand times others, so beside the judged rate the table
 gives the coverage in bins of that spread — `cov_wratio_le10.KEY`, `cov_wratio_10-1e3.KEY` and
@@ -539,6 +550,18 @@ gives the coverage in bins of that spread — `cov_wratio_le10.KEY`, `cov_wratio
 weights the fit ran with, `fit_weight_ratio`. `noise-law-lof-null` reads the same fits; wherever
 the law was read off the replicates the misfit test's F ratio is read against a parametric
 bootstrap at that law, and its rate says whether that reference holds the level.
+
+`noise-law-efficiency` asks what the weights do to the estimate. GDA, IDA and DBA dye-to-host at
+15 points, two, three, five and eight replicates, under constant, mixed and proportional noise, at
+a wide signal range — no offset and a titrant series over two and a half decades, the IDA's free dye
+dark and its guest binding a hundred times more strongly than the dye — and a moderate one, an
+offset of 30 % of the signal range under an even series. Each dataset is also fitted with every
+point counted equally and cut at the plain F test (`equal`); the check judges the coverage of the
+reported interval and reports beside it the error of log10 Ka of both fits (`err.KEY`,
+`equal_err.KEY`, whose rms is each one's RMSE), how often each is more than a decade off
+(`off_decade.KEY`, `equal_off_decade.KEY`), how often the law weighted the points (`weighted`), the
+coverage and width of the unweighted interval, and the smallest true signal over the largest
+(`signal_range`).
 
 The three `addition-*` entries read the random error of each titrant addition. `addition-coverage`
 states the error exactly as it was drawn, the inputs otherwise exact, and judges the reported

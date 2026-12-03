@@ -256,6 +256,11 @@ class Scenario:
     titrant_span : float | None
         Last titrant concentration as a multiple of the fixed concentration;
         drawn per seed between 1.5 and 20 when ``None``.
+    titrant_decades : float
+        Spaces the titrant concentrations evenly in the log over this many
+        decades below the last one; 0 spaces them evenly from the last over
+        the number of points. Where the dye is titrated a log series takes the
+        signal down to a small fraction of its top.
     i0 : bool | None
         Whether the truth carries a signal offset; drawn per seed when ``None``.
     dark_free_dye : bool
@@ -330,6 +335,7 @@ class Scenario:
     ratio: float | None = None
     k_ratio: float | None = None
     titrant_span: float | None = None
+    titrant_decades: float = 0.0
     i0: bool | None = None
     dark_free_dye: bool = False
     specs: tuple[SpecEntry, ...] = ()
@@ -390,6 +396,8 @@ class Scenario:
                 'shifted and noisy replicates have to be fewer than half of the replicates, so that the rest are '
                 'a majority to hold them against.'
             )
+        if self.titrant_decades < 0:
+            raise ValueError('a log-spaced titrant series spans a positive number of decades; 0 spaces it evenly.')
         if self.additions < 0 or self.stated_additions < 0:
             raise ValueError('the error of an addition is a standard deviation and cannot be negative.')
         if not self.sequential and not (self.additions or self.stated_additions):
@@ -430,6 +438,8 @@ class Scenario:
             parts.append(f'kr={self.k_ratio:g}')
         if self.titrant_span is not None:
             parts.append(f'span={self.titrant_span:g}')
+        if self.titrant_decades:
+            parts.append(f'log={self.titrant_decades:g}')
         if self.i0 is not None:
             parts.append('I0' if self.i0 else 'noI0')
         if self.dark_free_dye:
@@ -705,6 +715,56 @@ def noise_law_grid() -> list[Scenario]:
         for scatter in _TWO_STEP_SCATTER
     ]
     return grid
+
+
+#: The shapes of noise the efficiency of the weights is read under: constant,
+#: growing with the signal, and the two together, 2 % in each part's own scale
+#: and 0.5 % for the floor of the mixed one.
+_EFFICIENCY_NOISE: tuple[dict[str, Any], ...] = (
+    {'noise': 0.02},
+    {'noise': 0.02, 'proportional': True, 'noise_floor': 0.005},
+    {'noise': 0.02, 'proportional': True},
+)
+
+#: The two signal ranges. Wide: no offset and a titrant series over two and a
+#: half decades, so where the dye is titrated (GDA, DBA dye-to-host) the
+#: signal falls to a fraction of a percent of its top; in IDA, where the dye
+#: is held, the free dye is dark and the guest binds a hundred times more
+#: strongly than the dye, so it displaces the dye almost wholly. Moderate: an
+#: offset of 30 % of the signal range under an even series. Elsewhere the
+#: guest of a competitive assay binds as strongly as the dye: at a ratio of
+#: 0.01 or 100 the competition leaves the guest's constant undetermined in
+#: many draws, and a Ka on the edge of its box, the same for both fits, would
+#: swamp what the weights do.
+_EFFICIENCY_RANGES: dict[str, dict[str, dict[str, Any]]] = {
+    'wide': {
+        'GDA': {'i0': False, 'titrant_decades': 2.5, 'ratio': 1.0},
+        'IDA': {'i0': False, 'titrant_decades': 2.5, 'dark_free_dye': True, 'ratio': 100.0},
+        'DBA_DtoH': {'i0': False, 'titrant_decades': 2.5},
+    },
+    'moderate': {
+        'GDA': {'i0': True, 'ratio': 1.0},
+        'IDA': {'i0': True, 'ratio': 1.0},
+        'DBA_DtoH': {'i0': True},
+    },
+}
+
+
+def noise_efficiency_grid() -> list[Scenario]:
+    """Replicated titrations for what weighting by the noise law the replicates show costs or gains in Ka.
+
+    GDA, IDA and DBA dye-to-host in the medium regime at 15 points, each at the
+    two signal ranges of :data:`_EFFICIENCY_RANGES`, under every shape of
+    :data:`_EFFICIENCY_NOISE`, at two, three, five and eight replicates; the
+    inputs exact, so what the rows measure is the weighting alone.
+    """
+    return [
+        Scenario(assay=assay, regime=10.0, n_points=15, replicates=m, **shape, **ranges[assay])
+        for ranges in _EFFICIENCY_RANGES.values()
+        for assay in ('GDA', 'IDA', 'DBA_DtoH')
+        for shape in _EFFICIENCY_NOISE
+        for m in (2, 3, 5, 8)
+    ]
 
 
 def noise_law_aware_grid() -> list[Scenario]:

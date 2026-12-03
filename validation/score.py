@@ -260,11 +260,11 @@ def score(scenario: Scenario, seed: int) -> dict[str, Any]:
     ``share_set`` is the range of shares the replicates allow, which the
     interval is widened to hold for. ``weight_ratio`` is the largest weight
     the law gives at the mean signal of the replicates over its smallest —
-    exactly 1 where the weights are all one — which says how far the law
-    spread the weights where it was read; ``fit_weight_ratio`` is the same of
-    the weights the fit ran with, and ``refit`` whether those were read off
-    the fitted curve of a first fit, which the fit does wherever the law gives
-    the signal a share above zero.
+    exactly 1 where the weights are all one, which is wherever the law does
+    not weight the points; ``fit_weight_ratio`` is the same of the weights the
+    fit ran with, and ``refit`` whether the law weighted the points — its 99 %
+    share set excludes zero — so that the fit was made again with weights read
+    off the curve of a first, unweighted fit.
 
     ``misfit_reference`` names what the misfit test's p-value was read against:
     for the lack-of-fit test ``'F'``, the F distribution, or ``'bootstrap'``
@@ -361,6 +361,41 @@ def score(scenario: Scenario, seed: int) -> dict[str, Any]:
 
     row = guard(work)
     row['t_total'] = time.perf_counter() - started
+    return row
+
+
+def efficiency_row(scenario: Scenario, seed: int) -> dict[str, Any]:
+    """:func:`score`, and the same average of the replicates fitted with every point counted equally.
+
+    The second fit is the engine's own projection with no weights and its
+    interval at the plain F test: what the same data give where no noise law
+    is read. Wherever the law does not weight the points the shipped fit is
+    that fit, so the two estimates differ only on the rows the law weighted.
+
+    Returns
+    -------
+    dict
+        The row of :func:`score`, with ``equal`` — the facts of the unweighted
+        interval of every binding constant, its estimate among them, as
+        :func:`interval_facts` writes them — and ``signal_range``, the
+        smallest true signal over the largest, in absolute value.
+    """
+    row = score(scenario, seed)
+    data = dataset(scenario, seed)
+
+    def work() -> dict[str, Any]:
+        equal = Projection(data.assay, data.assay.get_default_bounds())
+        fit = equal.fit()
+        return {
+            'equal': {
+                key: interval_facts(equal.interval(key, fit), value, float(fit.ka[key]))
+                for key, value in data.ka_truth.items()
+            },
+            'signal_range': float(np.min(np.abs(data.clean)) / np.max(np.abs(data.clean))),
+        }
+
+    found = guard(work)
+    row.update({'equal': found.get('equal'), 'signal_range': found.get('signal_range')})
     return row
 
 

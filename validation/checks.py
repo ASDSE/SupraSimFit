@@ -36,6 +36,7 @@ on the same fits are stated separately without fitting twice.
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 from typing import Any, Callable, Sequence
@@ -43,7 +44,7 @@ from typing import Any, Callable, Sequence
 from core.pipeline.diagnostics import DIAGNOSTIC_LEVEL, Verdict
 from validation import budget, legacy, reference, scenarios, sobol
 from validation.criteria import AGREEMENT, COVERAGE, FALSE_EXCLUSION, NULL_RATE, ONE_STEP_NULL, REGION, Criterion
-from validation.score import joint_region_row, score, score_replicates
+from validation.score import efficiency_row, joint_region_row, score, score_replicates
 
 __all__ = ['CHECKS', 'Check', 'case_by_id', 'matches', 'matching_cases']
 
@@ -303,6 +304,34 @@ def noise_law_conditional(row: dict[str, Any]) -> dict[str, Any]:
         '~refit': row.get('refit'),
         '~share_set_width': None if share_set is None else share_set[1] - share_set[0],
     }
+
+
+def noise_efficiency(row: dict[str, Any]) -> dict[str, Any]:
+    """The reported interval of a replicated fit, and its estimate against the same data fitted unweighted.
+
+    Judged: the coverage of the interval the application reports. Reported:
+    the error of log10 Ka of the shipped fit (``err``) and of the unweighted
+    one (``equal_err``) — their rms is the RMSE of each — the share of fits
+    more than a decade off for both, whether the law weighted the points, the
+    coverage and width of the unweighted interval at the plain F test beside
+    the reported one's, the factor the reported interval was widened by, and
+    the smallest true signal over the largest.
+    """
+    out: dict[str, Any] = {
+        **_interval_metrics(row, 'cond'),
+        '~weighted': row.get('refit'),
+        '~signal_range': row.get('signal_range'),
+    }
+    for key, facts in (row.get('cond') or {}).items():
+        truth = row['truth'][key]
+        other = (row.get('equal') or {}).get(key) or {}
+        for name, estimate in (('', facts.get('estimate')), ('equal_', other.get('estimate'))):
+            error = None if estimate is None or not estimate > 0 else math.log10(estimate / truth)
+            out[f'~{name}err.{key}'] = error
+            out[f'~{name}off_decade.{key}'] = None if error is None else abs(error) > 1.0
+        out[f'~equal_cov.{key}'] = other.get('covers')
+        out[f'~equal_width.{key}'] = other.get('width')
+    return out
 
 
 def noise_law_aware(row: dict[str, Any]) -> dict[str, Any]:
@@ -948,15 +977,38 @@ CHECKS: dict[str, Check] = {
             _COVERAGE_REASON + ' The weights the fit uses are read off the same replicates the interval '
             'is computed from, so a law read too eagerly — or read off differences between whole '
             'replicates that are not noise about the curve at all — shows up here as an interval that '
-            'no longer holds its level. Where the law gives the signal a share above zero the fit is '
-            'weighted by the law at the fitted curve of a first fit, and the interval is widened to hold '
-            'for every share the replicates allow. Beside the rate are reported the share each fit read, '
+            'no longer holds its level. Where the replicates reject constant noise at 99 % the fit is '
+            'weighted by the law at the fitted curve of a first, unweighted fit, and weighted or not the '
+            'interval is widened to hold for every share the replicates allow. Beside the rate are reported the share each fit read, '
             'the width of the range of shares allowed, the factor the interval was widened by, how often '
             'the fit was weighted by a fitted curve, and the largest weight over the smallest — of the '
             'law at the measured means and of the weights the fit ran with — with the coverage in bins '
             'of the first (up to 10, 10 to 1000, above 1000), since a law that spreads the weights far '
             'where it is read rests a fit weighted there on a few points.'
         ),
+    ),
+    'noise-law-efficiency': Check(
+        name='noise-law-efficiency',
+        claim=(
+            'Weighting the points by the noise law the replicates show, only where they reject constant noise '
+            'at 99 %, keeps the reported interval at its level and never makes the estimate worse than the '
+            'same data fitted unweighted under constant noise: GDA, IDA and DBA dye-to-host at 15 points, '
+            'two, three, five and eight replicates, a wide and a moderate signal range, under constant, mixed '
+            'and proportional noise.'
+        ),
+        metrics=noise_efficiency,
+        cases=tuple(scenarios.noise_efficiency_grid()),
+        row=efficiency_row,
+        criterion=COVERAGE,
+        criterion_reason=(
+            _COVERAGE_REASON + ' Two or three replicates leave the share of proportional noise close to '
+            'undetermined, and a share read near one on a titration whose signal falls to a fraction of a '
+            'percent of its top weights a few points by 1e4 and more. Beside the rate are reported the error '
+            'of log10 Ka of the reported fit and of the same average fitted with every point counted equally '
+            "(their rms is each one's RMSE), how often each is more than a decade off, how often the law "
+            'weighted the points, and the coverage and width of the unweighted interval at the plain F test.'
+        ),
+        stages=(200,),
     ),
     'noise-law-lof-null': Check(
         name='noise-law-lof-null',
