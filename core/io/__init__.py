@@ -1,4 +1,4 @@
-"""Minimal I/O module for measurement data and fit results.
+"""Minimal I/O module for measurement data.
 
 Public API
 ----------
@@ -9,9 +9,6 @@ load_measurements(path) -> pd.DataFrame
 load_measurements_multi(paths) -> pd.DataFrame
     Load several files and stack them as replicas in one long-format
     DataFrame (replica labels derived from file stems).
-
-save_results(results, path) -> None
-    Save fit results dict to file.
 
 InvalidData
     Raised for data no fit can use, with a message written for the user.
@@ -41,7 +38,7 @@ from core.io.formats import xlsx_reader  # noqa: F401
 from core.io.base import InvalidData
 from core.io.formats.bmg_reader import BMG_PLACEHOLDER_KEY
 from core.io.formats.ensight_reader import ENSIGHT_CHANNEL_COLUMN
-from core.io.registry import get_reader, get_writer
+from core.io.registry import get_reader
 
 
 def load_measurements(path: str | Path) -> pd.DataFrame:
@@ -182,19 +179,4 @@ def load_measurements_multi(paths: Sequence[str | Path]) -> pd.DataFrame:
     return combined
 
 
-def save_results(results: dict, path: str | Path) -> None:
-    """Save fit results to file.
-
-    Parameters
-    ----------
-    results : dict
-        Fit results dictionary with parameter values, uncertainties, etc.
-    path : str or Path
-        Output file path.
-    """
-    path = Path(path)
-    writer = get_writer(path)
-    writer.write(results, path)
-
-
-__all__ = ['load_measurements', 'load_measurements_multi', 'save_results']
+__all__ = ['load_measurements', 'load_measurements_multi']

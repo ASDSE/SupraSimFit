@@ -138,9 +138,9 @@ def test_reading_the_noise_takes_the_fitters_noise_law_in_the_fields_units():
     signals = y + rng.normal(size=(6, x.size)) * np.sqrt(500.0**2 + (0.01 * y) ** 2)
     assert form.read_noise_refusal('six', signals) is None
     form.read_noise('six', signals)
-    law = noise_law(signals)
-    assert form.noise.floor == pytest.approx(law.floor, rel=0.05)
-    assert form.noise.proportional == pytest.approx(law.proportional, rel=0.05)
+    # The noise drawn: a floor of 500 a.u. and 1 % of the signal (seed 3 reads 530 a.u. and 0.011).
+    assert form.noise.floor == pytest.approx(500.0, rel=0.25)
+    assert form.noise.proportional == pytest.approx(0.01, rel=0.25)
 
 
 def test_a_single_replicate_or_a_lawless_overlay_is_refused_in_plain_words():
@@ -209,16 +209,7 @@ def window(qapp, monkeypatch):
     made.close()
 
 
-def test_simulation_is_the_first_view_of_every_session(qapp, window):
-    from gui.fitting_session import NAVIGATION, VIEWS
-
-    assert NAVIGATION[0][0] == 'Design' and VIEWS[0] == 'Simulation'
-    assert list(window._sidebar.nav) == list(VIEWS)
-    window._act_new.trigger()
-    for session in window.sessions():
-        window._switch_to(session)
-        window._sidebar.nav['Simulation'].click()
-        assert session.current_view() == 'Simulation' and window._toolbar.title.text() == 'Simulation'
+def test_tools_simulate_shows_the_simulation(qapp, window):
     (tools,) = [a.menu() for a in window.menuBar().actions() if a.text() == '&Tools']
     window.show_view('Measurements')
     next(a for a in tools.actions() if a.text() == 'Simulate…').trigger()

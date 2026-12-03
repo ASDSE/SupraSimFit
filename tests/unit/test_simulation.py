@@ -140,13 +140,6 @@ def test_simulate_signal_matches_forward_model(name):
     np.testing.assert_allclose(got, np.asarray(expected, dtype=float), rtol=1e-9, atol=0)
 
 
-def test_dye_alone_is_exact_line():
-    """DYE_ALONE (no-`x` forward_model) is the closed-form slope*x + intercept."""
-    x = np.linspace(0, 1e-4, 11)
-    got = simulate_signal(DyeAloneAssay, {}, {'slope': 5e10, 'intercept': 100.0}, x)
-    np.testing.assert_allclose(got, 5e10 * x + 100.0, rtol=1e-12)
-
-
 # ---------------------------------------------------------------------------
 # build_concentration_vector
 # ---------------------------------------------------------------------------
@@ -159,30 +152,10 @@ def test_linear_mode_is_uniformly_spaced():
     assert np.allclose(diffs, diffs[0])  # uniform spacing
 
 
-def test_step_mode_has_constant_step():
-    v = build_concentration_vector('step', start=1e-6, step=2e-6, n=5)
-    assert v[0] == 1e-6 and len(v) == 5
-    assert np.allclose(np.diff(v), 2e-6)
-
-
-def test_log_mode_is_geometrically_spaced():
-    v = build_concentration_vector('log', start=1e-8, stop=1e-4, n=9)
-    assert (v[0], v[-1], len(v)) == (1e-8, 1e-4, 9)
-    ratios = v[1:] / v[:-1]
-    assert np.allclose(ratios, ratios[0])  # constant ratio = geometric
-
-
-def test_explicit_mode_preserves_values():
-    v = build_concentration_vector('explicit', values=[0.0, 3e-6, 1e-5])
-    np.testing.assert_array_equal(v, [0.0, 3e-6, 1e-5])
-
-
 @pytest.mark.parametrize(
     'mode,kwargs',
     [
         ('linear', dict(start=-1e-6, stop=1e-5, n=5)),  # negative start
-        ('step', dict(start=-2e-6, step=1e-6, n=2)),  # produces negatives
-        ('explicit', dict(values=[1e-6, -2e-6])),  # explicit negative
     ],
 )
 def test_rejects_negative_concentrations(mode, kwargs):
@@ -195,9 +168,6 @@ def test_rejects_negative_concentrations(mode, kwargs):
     [
         ('linear', dict(start=1e-5, stop=1e-5, n=5)),  # stop == start
         ('linear', dict(start=0.0, stop=1e-4, n=1)),  # n < 2
-        ('step', dict(start=0.0, step=0.0, n=5)),  # non-positive step
-        ('log', dict(start=0.0, stop=1e-4, n=5)),  # log start <= 0
-        ('explicit', dict(values=[])),  # empty
         ('bogus', dict()),  # unknown mode
     ],
 )
@@ -257,12 +227,7 @@ def test_a_negative_noise_setting_or_unknown_model_is_refused():
         simulate_dataset(assay_cls, conditions, params, x, noise={'floor': 1.0}, noise_model='poisson')
 
 
-@pytest.mark.parametrize(
-    ('floor_share', 'proportional'),
-    [(0.01, 0.0), (0.0, 0.02), (0.005, 0.01)],
-    ids=['constant', 'proportional', 'mixed'],
-)
-def test_the_fitter_reads_the_two_part_law_back_from_simulated_replicates(floor_share, proportional):
+def test_the_fitter_reads_the_two_part_law_back_from_simulated_replicates():
     """Noise drawn with a known ``var(y) = floor² + (proportional·y)²`` is the noise ``noise_law()`` reads.
 
     Compared as the standard deviation each point gets, which is what the weights of a fit
@@ -270,13 +235,14 @@ def test_the_fitter_reads_the_two_part_law_back_from_simulated_replicates(floor_
     a signal spanning only a factor of about four. Tolerance: with 8 replicates of 40
     points the level rests on (m − 1)(n − 2) = 266 degrees of freedom (about 4 % on a
     standard deviation), and the split between the two parts adds the rest; over 200
-    seeds the worst point's error has a 99th percentile of 0.21 to 0.32 across these three
-    laws, so 0.35 at every point of five fixed seeds catches a law read in the wrong units
-    or with its parts swapped, which are off by far more.
+    seeds the worst point's error has a 99th percentile of at most 0.32 for a law of
+    either part or both, so 0.35 at every point of five fixed seeds catches a law read in
+    the wrong units or with its parts swapped, which are off by far more.
     """
     from core.pipeline.noise import noise_law
     from core.simulation import two_part_sd
 
+    floor_share, proportional = 0.005, 0.01  # both parts of the law
     assay_cls, conditions, params, _, _ = ALL_CASES['IDA']
     x = np.linspace(0, 50e-6, 40)
     clean = simulate_signal(assay_cls, conditions, params, x)

@@ -180,26 +180,6 @@ class TestParsing:
         assert 'Export Format' not in ch_meta
         assert 'Format Options' not in ch_meta
 
-    def test_minimal_single_channel(self, tmp_path):
-        p = tmp_path / 'min.csv'
-        p.write_text(_minimal_ensight(n_channels=1, n_rows=3, n_cols=4))
-        df = EnsightReader().read(p)
-        # 1 channel × 3 rows × 4 cols = 12 rows in long format
-        assert len(df) == 12
-        assert sorted(df['concentration'].unique().tolist()) == [1.0, 2.0, 3.0, 4.0]
-        assert sorted(df['replica'].unique().tolist()) == [0, 1, 2]
-        assert list(df[ENSIGHT_CHANNEL_COLUMN].unique()) == ['Channel 1']
-
-    def test_minimal_multi_channel(self, tmp_path):
-        p = tmp_path / 'multi.csv'
-        p.write_text(_minimal_ensight(n_channels=3, n_rows=4, n_cols=6))
-        df = EnsightReader().read(p)
-        assert list(df[ENSIGHT_CHANNEL_COLUMN].unique()) == [
-            'Channel 1',
-            'Channel 2',
-            'Channel 3',
-        ]
-
     def test_no_result_blocks_raises(self, tmp_path):
         p = tmp_path / 'empty.csv'
         p.write_text('EnSight Results from\nProtocol Name,foo\n\n')

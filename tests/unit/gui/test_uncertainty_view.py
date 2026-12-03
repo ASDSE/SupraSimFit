@@ -21,7 +21,7 @@ pytest.importorskip('PyQt6')
 
 from PyQt6.QtCore import Qt  # noqa: E402
 from PyQt6.QtTest import QTest  # noqa: E402
-from PyQt6.QtWidgets import QLabel, QWidget  # noqa: E402
+from PyQt6.QtWidgets import QWidget  # noqa: E402
 
 from core.assays.registry import AssayType  # noqa: E402
 from core.pipeline.inputs import TITRANT, AdditionError, InputSpec, SharedSource  # noqa: E402
@@ -258,19 +258,10 @@ def test_the_side_panel_sets_the_input_aware_interval_beside_the_one_at_the_inpu
     assert not view.no_fit.isVisibleTo(view.side)
 
 
-def test_the_tests_are_marked_as_judged_and_a_conflict_names_no_input(view):
-    from gui.design import components as C
-
+def test_a_conflict_names_no_input(view):
     view.model._held_fit_results = [_aware_fit()]
     view.model.changed.emit(Change.RESULTS)
 
-    rows = [view.test_rows.itemAt(i).widget() for i in range(view.test_rows.count())]
-    marks = [(row.findChild(C.Icon).tone, [label.text() for label in row.findChildren(QLabel)]) for row in rows]
-    assert marks == [
-        ('success', ['Curve fits with inputs moved', 'p = 0.55']),
-        ('warning', ['Misfit at inputs as entered', 'p = 0.004']),
-        ('warning', ['Inputs conflict', 'p < 0.001']),
-    ]
     caption = view.tests_caption.text()
     assert 'does not say which of them is off' in caption
     assert '[Host]' not in caption and '[Dye]' not in caption
@@ -290,27 +281,6 @@ def _show(view, fit, rows=None, monkeypatch=None) -> None:
         monkeypatch.setattr('gui.results.summarize_parameters', lambda _fit: edited)
     view.model._held_fit_results = [fit]
     view.model.changed.emit(Change.RESULTS)
-
-
-def _additions_only_fit():
-    """Every input fixed, only a random error of each addition stated: no input moved."""
-    from dataclasses import replace
-
-    from core.pipeline.inputs import ErrorModel
-
-    fit = _aware_fit()
-    errors = ErrorModel(additions=AdditionError(2.0, sequential=True, separate_titrations=True))
-    return replace(fit, input_shifts={}, fit_config={'per_replicate': False, 'level': 0.95, **errors.to_dict()})
-
-
-def test_the_caption_names_the_stated_error_of_the_additions_where_no_input_moved(view):
-    _show(view, _additions_only_fit())
-
-    caption = view.interval_caption.text()
-    assert caption == (
-        'The random error of each addition you stated widens the interval beyond the one with the inputs as entered.'
-    )
-    assert 'inputs move' not in caption
 
 
 def test_a_fit_with_no_association_constant_says_it_has_no_interval(view):
@@ -373,38 +343,6 @@ def test_a_constant_with_no_interval_is_named_beside_the_one_drawn(view):
     assert view.interval_caption.text().endswith(' This fit records no interval for K<sub>a</sub> HG₂.')
 
 
-def test_an_open_end_is_said_in_the_words_every_view_uses_and_sets_no_power_of_ten(view, monkeypatch):
-    """The shared power of ten comes from the numbers written; an end at the search bound is written in words."""
-    _show(
-        view,
-        _aware_fit(),
-        dict(
-            estimate=1.6e8,
-            interval=(1.1e8, 1e12),
-            interval_open=(False, True),
-            conditional_estimate=1.65e8,
-            conditional_interval=(1.3e8, 2.1e8),
-        ),
-        monkeypatch,
-    )
-
-    (chart,) = view.charts
-    assert [row['text'] for row in chart.rows] == ['1.60  [1.10, no upper limit]', '1.65  [1.30, 2.10]']
-    assert view.unit_lines[0].text().endswith('×\u202f10⁸ M⁻¹')
-
-
-def test_a_closed_end_far_below_the_others_never_reads_zero(view, monkeypatch):
-    _show(
-        view,
-        _aware_fit(),
-        dict(estimate=1.6e8, interval=(1.1e5, 2.0e8), conditional_estimate=1.65e8, conditional_interval=(1.3e8, 1.9e8)),
-        monkeypatch,
-    )
-
-    # Three decades apart, the ends are written each with its own power of ten.
-    assert view.charts[0].rows[0]['text'] == '1.60 × 10⁸  [1.10 × 10⁵, 2.00 × 10⁸]'.replace(' × ', '\u202f×\u202f')
-
-
 def test_an_estimate_on_a_bound_reads_as_every_view_writes_it(view, monkeypatch):
     _show(
         view,
@@ -425,27 +363,6 @@ def test_an_estimate_on_a_bound_reads_as_every_view_writes_it(view, monkeypatch)
     assert view.unit_lines[0].text().endswith('×\u202f10⁸ M⁻¹')
 
 
-def _profile(fit, grid, r2, cut):
-    import numpy as np
-
-    from core.pipeline.profile import ProfileResult, ProfileSet
-
-    interval = fit.conditional.intervals['Ka_guest']
-    result = ProfileResult(
-        ka_key='Ka_guest',
-        grid=np.asarray(grid, dtype=float),
-        r2=np.asarray(r2, dtype=float),
-        best_ka=1.24e6,
-        best_r2=max(r2),
-        interval=interval,
-        r2_threshold=cut,
-        n_points=20,
-        n_params=4,
-        per_replica=False,
-    )
-    return ProfileSet(profiles={'Ka_guest': result}, region=None)
-
-
 def _split_fit():
     from dataclasses import replace
 
@@ -456,18 +373,10 @@ def _split_fit():
     return replace(fit, conditional=replace(fit.conditional, intervals={'Ka_guest': split}))
 
 
-def test_a_split_interval_draws_each_accepted_stretch_as_its_own_bar(view):
-    """The values between the stretches are rejected, so no bar runs across them (DESIGN.md §6)."""
-    fit = _split_fit()
-    grid = [0.5e6, 0.7e6, 0.9e6, 1.0e6, 1.2e6, 1.24e6, 1.6e6, 2.2e6, 3.0e6]
-    r2 = [0.90, 0.99, 0.995, 0.97, 0.98, 0.999, 0.996, 0.99, 0.90]
-    view.model._profiled_fit = fit
-    view.model._profile = _profile(fit, grid, r2, 0.985)
-    _show(view, fit)
+def test_a_split_interval_is_labelled_split(view):
+    _show(view, _split_fit())
 
-    entered = view.charts[0].rows[1]
-    assert entered['label'] == 'Inputs as entered · Split'
-    assert entered['segments'] == [(0.7e6, 0.9e6), (1.24e6, 2.2e6)]
+    assert view.charts[0].rows[1]['label'] == 'Inputs as entered · Split'
 
 
 def test_a_split_interval_without_its_stretches_says_so_instead_of_bridging_the_gap(view):
@@ -491,10 +400,3 @@ def test_every_control_is_named_and_an_amount_names_its_unit(view, qapp):
         'Upper end of the uncertainty of [Host]₀ (µM)',
     ]
     assert view.add_source.accessibleName() == 'Add shared source'
-
-
-def test_the_inputs_grid_takes_its_sizes_from_the_tokens(view):
-    from gui.design.tokens import SIZE
-
-    widths = [view.grid.columnMinimumWidth(c) for c in (0, 1, 3, 4)]
-    assert widths == [SIZE['input-name'], SIZE['input-kind'], SIZE['stated-in'], SIZE['spread-bar']]

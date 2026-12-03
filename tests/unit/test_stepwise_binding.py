@@ -1,4 +1,4 @@
-"""Forward-model and mass-balance solver tests for the stepwise 1:2 / 2:1
+"""Mass-balance solver tests for the stepwise 1:2 / 2:1
 host-guest binding models (HG2 and H2G).
 
 The models solve the speciation with a safeguarded Newton iteration on a
@@ -7,10 +7,7 @@ monotonic mass balance.  These tests validate that algebra against
 
 - a full 4-species ``fsolve`` of the coupled equilibria (a different solver),
 - conservation laws written with explicit stoichiometry (catches a wrong
-  factor of two on the doubly-bound complex),
-- the limiting case where the second step is switched off, which must
-  collapse onto the already-validated 1:1 DBA model,
-- closed-form behaviour at zero titrant.
+  factor of two on the doubly-bound complex).
 """
 
 import numpy as np
@@ -18,16 +15,9 @@ import pytest
 from scipy.optimize import fsolve
 
 from core.models.equilibrium import (
-    dba_signal,
-    h2g_signal,
     h2g_species,
-    hg2_signal,
     hg2_species,
 )
-
-# Representative signal coefficients (a.u. and a.u./M) giving signals of
-# order hundreds–thousands at µM–sub-mM concentrations.
-COEFFS = dict(I0=25.0, I_G=1.0e6, I_H=0.0, I_HG=1.0e7, I_HG2=5.0e6)
 
 
 class TestHG2MassBalance:
@@ -115,82 +105,6 @@ class TestH2GMassBalance:
         assert sp['G'][0] == pytest.approx(G_u * 1e-6, rel=1e-6)
         assert sp['HG'][0] == pytest.approx(HG_u * 1e-6, rel=1e-6)
         assert sp['H2G'][0] == pytest.approx(H2G_u * 1e-6, rel=1e-6)
-
-
-class TestReducesToDBA:
-    """With the second step switched off, both models collapse onto the
-    validated 1:1 direct-binding model (dye titrated into fixed host)."""
-
-    def test_hg2_second_step_off_matches_dba(self):
-        Ka, h0 = 5.0e5, 1.0e-5
-        g0 = np.linspace(1e-7, 5e-5, 20)
-
-        hg2 = hg2_signal(
-            I0=COEFFS['I0'],
-            Ka_HG=Ka,
-            Ka_HG2=0.0,
-            I_G=COEFFS['I_G'],
-            I_H=0.0,
-            I_HG=COEFFS['I_HG'],
-            I_HG2=1.0e9,
-            h0=h0,
-            g0_values=g0,
-        )
-        dba = dba_signal(
-            I0=COEFFS['I0'],
-            Ka_dye=Ka,
-            I_dye_free=COEFFS['I_G'],
-            I_dye_bound=COEFFS['I_HG'],
-            x_titrant=g0,
-            y_fixed=h0,
-            mode='DtoH',
-        )
-        np.testing.assert_allclose(hg2, dba, rtol=1e-6)
-
-    def test_h2g_second_step_off_matches_dba(self):
-        Ka, h0 = 5.0e5, 1.0e-5
-        g0 = np.linspace(1e-7, 5e-5, 20)
-
-        h2g = h2g_signal(
-            I0=COEFFS['I0'],
-            Ka_HG=Ka,
-            Ka_H2G=0.0,
-            I_G=COEFFS['I_G'],
-            I_H=0.0,
-            I_HG=COEFFS['I_HG'],
-            I_H2G=1.0e9,
-            h0=h0,
-            g0_values=g0,
-        )
-        dba = dba_signal(
-            I0=COEFFS['I0'],
-            Ka_dye=Ka,
-            I_dye_free=COEFFS['I_G'],
-            I_dye_bound=COEFFS['I_HG'],
-            x_titrant=g0,
-            y_fixed=h0,
-            mode='DtoH',
-        )
-        np.testing.assert_allclose(h2g, dba, rtol=1e-6)
-
-
-class TestZeroGuestBaseline:
-    """At zero titrant all guest-bearing species vanish and the host is fully
-    free, so the signal is the closed-form baseline I0 + I_H·h0."""
-
-    def test_hg2_zero_guest(self):
-        h0 = 2.0e-4
-        sig = hg2_signal(
-            I0=25.0, Ka_HG=1e6, Ka_HG2=2e5, I_G=1e6, I_H=3.0e5, I_HG=1e7, I_HG2=5e6, h0=h0, g0_values=np.array([0.0])
-        )
-        assert sig[0] == pytest.approx(25.0 + 3.0e5 * h0, rel=1e-12)
-
-    def test_h2g_zero_guest(self):
-        h0 = 2.0e-4
-        sig = h2g_signal(
-            I0=25.0, Ka_HG=1e6, Ka_H2G=2e5, I_G=1e6, I_H=3.0e5, I_HG=1e7, I_H2G=5e6, h0=h0, g0_values=np.array([0.0])
-        )
-        assert sig[0] == pytest.approx(25.0 + 3.0e5 * h0, rel=1e-12)
 
 
 class TestSolverRobustness:

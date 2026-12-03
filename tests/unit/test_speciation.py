@@ -20,7 +20,6 @@ import numpy as np
 import pytest
 
 from core.assays.dba import DBAAssay
-from core.assays.dye_alone import DyeAloneAssay
 from core.assays.gda import GDAAssay
 from core.assays.h2g import H2GAssay
 from core.assays.hg2 import HG2Assay
@@ -174,31 +173,3 @@ def test_h2g_species_close_mass_balance_and_rebuild_signal():
         + params['I_H2G'] * sp['H2G']
     )
     np.testing.assert_allclose(_sig(assay, params), rebuilt, rtol=0, atol=0)
-
-
-# ---------------------------------------------------------------------------
-# Dye-alone — no equilibrium; the only "species" is the titrant itself
-# ---------------------------------------------------------------------------
-
-
-def test_dye_alone_species_is_the_titrant():
-    assay = DyeAloneAssay(x_data=Q_(X, 'M'), y_data=_Y)
-    sp = assay.species(assay.params_from_dict({'slope': 5e10, 'intercept': 100.0}))
-    assert list(sp) == ['D']
-    np.testing.assert_array_equal(sp['D'], X)
-
-
-# ---------------------------------------------------------------------------
-# simulate_species — the applet entry point mirrors simulate_signal
-# ---------------------------------------------------------------------------
-
-
-def test_simulate_species_matches_direct_and_shapes():
-    from core.simulation import simulate_species
-
-    conditions = {'Ka_dye': Q_(1e5, '1/M'), 'h0': Q_(4.3e-6, 'M'), 'g0': Q_(6e-6, 'M')}
-    params = {'Ka_guest': 1e6, 'I0': 5.0, 'I_dye_free': 4e7, 'I_dye_bound': 2e8}
-    sp = simulate_species(GDAAssay, conditions, params, X)
-    assert list(sp) == ['H', 'D', 'G', 'HD', 'HG']
-    for arr in sp.values():
-        assert arr.shape == X.shape

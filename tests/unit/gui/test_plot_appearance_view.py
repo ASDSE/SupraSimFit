@@ -254,14 +254,6 @@ def test_the_head_of_a_saved_figure_reads_in_the_axis_text_size(qapp):
         head.close()
 
 
-def test_with_nothing_loaded_the_canvas_says_what_to_load(session):
-    view = session._appearance
-
-    assert not view.empty_state.isHidden() and view.empty_state.load.isVisibleTo(view.empty_state)
-    assert view.plot.isHidden() and view.header.isHidden()
-    assert session.plot_export_note('Plot appearance') is not None
-
-
 def test_use_for_new_sessions_stores_this_appearance_and_reset_gives_back_the_built_in_one(session):
     from gui.fitting_session import FittingSession
     from gui.preferences import plot_appearance_default
@@ -426,19 +418,6 @@ def test_twelve_replicates_take_twelve_colours_and_the_next_ones_the_next_shape(
     assert {symbol for _, symbol in marks[:12]} == {'o'}
     assert marks[12:] == [(marks[0][0], 's'), (marks[1][0], 's')]
     assert len(set(marks)) == 14
-
-
-def test_grey_draws_every_replicate_in_one_colour(qapp):
-    from gui.design.tokens import Theme
-    from gui.views.titration import TitrationPlot
-
-    t = Theme(dark=True)
-    plot = TitrationPlot(t, PlotAppearance(replicate_colour='grey'))
-    plot.show_data(_many(14), 'µM')
-
-    assert {(item.opts['brush'].color().name(), item.opts['symbol']) for item in plot.replicate_items.values()} == {
-        (t['replicate'].lower(), 'o')
-    }
 
 
 def test_the_legend_marks_each_replicate_in_the_colour_its_points_are_drawn_in(qapp):

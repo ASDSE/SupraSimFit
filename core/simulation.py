@@ -13,7 +13,7 @@ adds measurement noise drawn from one of :data:`NOISE_MODELS`.
 
 from __future__ import annotations
 
-from typing import Any, Callable, Mapping, Sequence, Type
+from typing import Any, Callable, Mapping, Type
 
 import numpy as np
 
@@ -42,7 +42,7 @@ def _as_count(n: Any) -> int:
 def build_concentration_vector(mode: str, **kwargs: Any) -> np.ndarray:
     """Build a titrant concentration vector (Molar) from a chosen input mode.
 
-    Concentrations are physical quantities and **cannot be negative**; every mode
+    Concentrations are physical quantities and **cannot be negative**; the vector
     rejects ``x < 0`` (``x = 0`` is allowed — the forward models handle it).  All
     inputs are interpreted in base units (Molar); unit conversion happens at the
     GUI boundary.
@@ -50,14 +50,9 @@ def build_concentration_vector(mode: str, **kwargs: Any) -> np.ndarray:
     Parameters
     ----------
     mode : str
-        One of ``'explicit'``, ``'linear'``, ``'step'``, ``'log'``.
+        ``'linear'``, the one mode.
     **kwargs
-        Mode-specific arguments (all concentrations in M):
-
-        * ``explicit`` — ``values``: a sequence of concentrations.
-        * ``linear``   — ``start``, ``stop``, ``n``: ``np.linspace(start, stop, n)``.
-        * ``step``     — ``start``, ``step``, ``n``: ``start + step * arange(n)``.
-        * ``log``      — ``start``, ``stop``, ``n``: log-spaced from ``start`` to ``stop``.
+        ``start``, ``stop``, ``n`` (concentrations in M): ``np.linspace(start, stop, n)``.
 
     Returns
     -------
@@ -67,34 +62,15 @@ def build_concentration_vector(mode: str, **kwargs: Any) -> np.ndarray:
     Raises
     ------
     ValueError
-        On an unknown mode, ``n < 2``, ``stop <= start``, non-positive bounds for
-        log spacing, a non-positive step, an empty/non-finite vector, or any
-        negative concentration.
+        On an unknown mode, ``n < 2``, ``stop <= start``, a non-finite vector, or
+        any negative concentration.
     """
-    if mode == 'explicit':
-        values: Sequence[float] = kwargs['values']
-        arr = np.asarray(list(values), dtype=float)
-        if arr.size == 0:
-            raise ValueError('Concentration vector is empty — enter at least one value.')
-    elif mode == 'linear':
-        start, stop = float(kwargs['start']), float(kwargs['stop'])
-        if not stop > start:
-            raise ValueError(f'Linear range needs stop > start (got start={start:g}, stop={stop:g}).')
-        arr = np.linspace(start, stop, _as_count(kwargs['n']))
-    elif mode == 'step':
-        start, step = float(kwargs['start']), float(kwargs['step'])
-        if not step > 0:
-            raise ValueError(f'Step size must be positive (got {step:g}).')
-        arr = start + step * np.arange(_as_count(kwargs['n']))
-    elif mode == 'log':
-        start, stop = float(kwargs['start']), float(kwargs['stop'])
-        if not (start > 0 and stop > 0):
-            raise ValueError('Log spacing needs start > 0 and stop > 0.')
-        if not stop > start:
-            raise ValueError(f'Log range needs stop > start (got start={start:g}, stop={stop:g}).')
-        arr = np.logspace(np.log10(start), np.log10(stop), _as_count(kwargs['n']))
-    else:
+    if mode != 'linear':
         raise ValueError(f'Unknown concentration mode: {mode!r}.')
+    start, stop = float(kwargs['start']), float(kwargs['stop'])
+    if not stop > start:
+        raise ValueError(f'Linear range needs stop > start (got start={start:g}, stop={stop:g}).')
+    arr = np.linspace(start, stop, _as_count(kwargs['n']))
 
     if not np.all(np.isfinite(arr)):
         raise ValueError('Concentration vector contains non-finite values.')

@@ -75,19 +75,6 @@ class TestPrepPlotDataReplicas:
         assert len(data['dropped_replicas']) == 1
         assert data['dropped_replicas'][0][0] == 'r1'
 
-    def test_average_matches_active(self):
-        ms = _simple_ms()
-        ms.set_active('r2', False)
-        data = prepare_plot_data(ms)
-
-        expected_avg = ms.average_signal(active_only=True)
-        np.testing.assert_allclose(data['average'], expected_avg)
-
-    def test_concentrations_match_ms(self):
-        ms = _simple_ms()
-        data = prepare_plot_data(ms)
-        np.testing.assert_array_equal(data['concentrations'], ms.concentrations)
-
 
 class TestPrepPlotDataFits:
     def test_fit_results_included(self):
@@ -100,11 +87,6 @@ class TestPrepPlotDataFits:
         np.testing.assert_array_equal(data['fits'][0]['x'], fr.x_fit.magnitude)
         assert data['fits'][0]['id'] == fr.id
         assert data['fits'][0]['replica_ids'] == ('r0', 'r1', 'r2')
-
-    def test_no_fit_results_none(self):
-        ms = _simple_ms()
-        data = prepare_plot_data(ms, fit_results=None)
-        assert data['fits'] == []
 
 
 class TestMeanFollowsTheFittedReplicates:
@@ -139,9 +121,10 @@ class TestMeanFollowsTheFittedReplicates:
 
     def test_without_a_fit_the_mean_covers_every_active_replicate(self):
         ms = _noisy_ms()
+        ms.set_active('1', False)
         data = prepare_plot_data(ms, [], show_dropped=True)
 
-        np.testing.assert_allclose(data['average'], ms.signals.mean(axis=0), rtol=1e-15)
+        np.testing.assert_allclose(data['average'], ms.signals[[0, 2, 3, 4]].mean(axis=0), rtol=1e-15)
         assert data['left_out_replicas'] == []
 
     def test_the_last_fit_sets_the_mean_and_each_fit_names_its_replicates(self):

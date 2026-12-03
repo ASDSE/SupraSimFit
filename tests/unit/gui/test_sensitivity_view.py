@@ -146,16 +146,6 @@ def test_the_what_if_menus_answer_for_the_source_and_reduction_chosen(session):
     assert expected.after in sentence.text() and to.text == 'Exact'
 
 
-def test_a_withheld_constant_shows_its_reason_in_place_of_its_shares(session):
-    result = F.sobol_result()
-    result.withheld = {'Ka_guest': 'baseline_on_bound'}
-    _hold(session, result)
-    view = session._sensitivity
-
-    assert not view.charts and not view.tables and not view.what_ifs
-    assert len(view.histograms) == 1, 'the samples stay on show'
-
-
 def test_two_binding_constants_get_a_block_each_under_the_run_s_own_callouts(session):
     """A callout about the run stands above both blocks, not inside the first one."""
     _hold(session, F.two_ka_result())
@@ -414,14 +404,6 @@ def _figure_texts(view) -> list[str]:
 
 
 def test_the_saved_figure_carries_the_notes_that_qualify_its_numbers(session):
-    result = F.sobol_result()
-    result.withheld = {'Ka_guest': 'baseline_on_bound'}
-    _hold(session, result)
-    texts = _figure_texts(session._sensitivity)
-    assert not any('callout' in t for t in texts)
-    assert any('ran to the edge of its bounds' in t for t in texts)
-    assert not any('fold' in t for t in texts), "no figure is read off a withheld constant's samples"
-
     result = F.sobol_result()
     result.n_on_bound = {'Ka_guest': 7}
     _hold(session, result)

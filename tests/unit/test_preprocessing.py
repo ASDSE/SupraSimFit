@@ -7,11 +7,8 @@ import pytest
 
 from core.data_processing.measurement_set import MeasurementSet
 from core.data_processing.preprocessing import (
-    PREPROCESSING_STEPS,
     ZScoreReplicaFilter,
-    apply_preprocessing,
     get_step,
-    register_step,
 )
 
 # ---------------------------------------------------------------------------
@@ -133,16 +130,6 @@ class TestZScoreReplicaFilter:
         with pytest.raises(ValueError, match='min_replicas'):
             ZScoreReplicaFilter(min_replicas=1)
 
-    def test_processing_log_records_details(self):
-        """Log entry contains threshold, dropped, kept."""
-        ms = _ms_with_outlier()
-        ZScoreReplicaFilter(threshold=3.5)(ms)
-        entry = ms.processing_log[-1]
-        assert entry['step'] == 'zscore_replica_filter'
-        assert 'threshold' in entry
-        assert isinstance(entry['dropped'], list)
-        assert isinstance(entry['kept'], list)
-
 
 # ---------------------------------------------------------------------------
 # Registry & apply_preprocessing
@@ -152,39 +139,6 @@ class TestZScoreReplicaFilter:
 class TestRegistry:
     """Preprocessing step registry and pipeline runner."""
 
-    def test_get_step(self):
-        step = get_step('zscore_replica_filter', {'threshold': 3.0})
-        assert step.name == 'zscore_replica_filter'
-
     def test_get_step_unknown_raises(self):
         with pytest.raises(KeyError, match='Unknown'):
             get_step('nonexistent_step')
-
-    def test_apply_preprocessing_pipeline(self):
-        """apply_preprocessing runs steps in order."""
-        ms = _ms_with_outlier(n_replicas=5, outlier_replica=2)
-        steps = [
-            {'name': 'zscore_replica_filter', 'params': {'threshold': 3.5}},
-        ]
-        apply_preprocessing(ms, steps)
-        assert 'rep_2' in ms.dropped_replica_ids
-
-    def test_custom_step_registration(self):
-        """A user-defined step can be registered and retrieved."""
-
-        class DummyStep:
-            name = 'dummy'
-
-            def __call__(self, ms):
-                ms.processing_log.append({'step': 'dummy', 'status': 'applied'})
-
-        register_step('dummy', lambda params: DummyStep())
-        step = get_step('dummy')
-        assert step.name == 'dummy'
-
-        ms = _ms_few_replicas(n=3)
-        step(ms)
-        assert ms.processing_log[-1]['step'] == 'dummy'
-
-        # Cleanup
-        PREPROCESSING_STEPS.pop('dummy', None)

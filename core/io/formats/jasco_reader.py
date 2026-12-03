@@ -10,7 +10,7 @@ relatives) emit a self-describing CSV with three regions::
     <x>,<y>
     ...
     (blank line)
-    [Section]                 ← extended info: bracketed INI sections
+    [Section]                 ← extended info: bracketed INI sections, not read
     KEY,VALUE
     ...
 
@@ -22,9 +22,6 @@ Concentrations are converted to the app's base unit (M) via Pint, using
 the unit token written by JASCO inside ``XUNITS`` (e.g.
 ``Concentration [umol/L]``). A missing or unrecognised unit raises
 :class:`~core.io.base.InvalidData`, which names the units the reader takes.
-
-Extended-info metadata (instrument, Ex/Em wavelengths, syringe stocks,
-…) lands on ``df.attrs['jasco_metadata']`` for downstream GUI use.
 """
 
 from __future__ import annotations
@@ -41,15 +38,10 @@ from core.io.base import InvalidData
 from core.io.registry import register_reader
 from core.units import Q_
 
-#: Key under which parsed JASCO header + extended-info dicts are attached to
-#: ``df.attrs`` and forwarded to ``MeasurementSet.metadata`` by the GUI loader.
-JASCO_METADATA_KEY = 'jasco_metadata'
-
 _SIGNATURE_PROBE_LINES = 30
 _XYDATA_MARKER = 'XYDATA'
 _UNIT_BRACKET_RE = re.compile(r'\[([^\]]+)\]')
 _SUPPORTED_UNITS = 'The concentrations can be in nmol/L, umol/L (or µmol/L), mmol/L or mol/L.'
-_SECTION_RE = re.compile(r'^\[(?P<name>[^\]]+)\]\s*$')
 
 
 class JascoReader:
@@ -85,31 +77,28 @@ class JascoReader:
 
         The returned frame has columns ``concentration`` (in M),
         ``signal``, and ``replica`` (always 0 — JASCO files are
-        single-curve). Parsed header and extended-info dictionaries are
-        attached via ``df.attrs['jasco_metadata']``.
+        single-curve).
         """
         with open(path, 'r', encoding='utf-8-sig', errors='replace') as f:
             lines = [line.rstrip('\r\n') for line in f]
 
-        header, data_lines, extended = self._partition(lines, path)
+        header, data_lines = self._partition(lines, path)
         x_raw, y_raw = self._parse_data_block(data_lines, header, path)
         x_M = self._convert_x_to_M(x_raw, header, path)
 
-        df = pd.DataFrame(
+        return pd.DataFrame(
             {
                 'concentration': x_M,
                 'signal': y_raw,
                 'replica': 0,
             }
         )
-        df.attrs[JASCO_METADATA_KEY] = {'header': header, 'sections': extended}
-        return df
 
     # ------------------------------------------------------------------
     # Internal helpers
     # ------------------------------------------------------------------
-    def _partition(self, lines: List[str], path: Path) -> Tuple[Dict[str, str], List[str], Dict[str, Dict[str, str]]]:
-        """Split file into (header dict, data lines, extended-info sections)."""
+    def _partition(self, lines: List[str], path: Path) -> Tuple[Dict[str, str], List[str]]:
+        """Split file into (header dict, data lines); the extended info after them is not read."""
         try:
             xy_idx = next(i for i, ln in enumerate(lines) if ln.strip() == _XYDATA_MARKER)
         except StopIteration as exc:
@@ -132,48 +121,7 @@ class JascoReader:
             data_lines.append(lines[i])
             i += 1
 
-        extended = self._parse_extended(lines[i:])
-        return header, data_lines, extended
-
-    @staticmethod
-    def _parse_extended(
-        lines: List[str],
-    ) -> Dict[str, Dict[str, str | List[str]]]:
-        """Parse the bracketed-INI extended-info block into nested dicts.
-
-        Real JASCO exports may repeat a key within a section (e.g. two
-        ``Accessory`` lines for two stacked accessories). Single
-        occurrences are stored as plain strings; the second and later
-        occurrences promote the value to a list so no data is lost.
-        """
-        sections: Dict[str, Dict[str, str | List[str]]] = {}
-        current: str | None = None
-        for ln in lines:
-            stripped = ln.strip()
-            if not stripped:
-                continue
-            section_match = _SECTION_RE.match(stripped)
-            if section_match:
-                current = section_match.group('name').strip()
-                sections.setdefault(current, {})
-                continue
-            if current is None or ',' not in ln:
-                continue
-            key, _, value = ln.partition(',')
-            key = key.strip()
-            if not key:
-                continue
-            value = value.strip()
-            bucket = sections[current]
-            if key in bucket:
-                existing = bucket[key]
-                if isinstance(existing, list):
-                    existing.append(value)
-                else:
-                    bucket[key] = [existing, value]
-            else:
-                bucket[key] = value
-        return sections
+        return header, data_lines
 
     @staticmethod
     def _parse_data_block(data_lines: List[str], header: Dict[str, Any], path: Path) -> Tuple[np.ndarray, np.ndarray]:

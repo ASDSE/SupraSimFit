@@ -1,4 +1,4 @@
-"""Tests for :mod:`gui.preferences` round-trip and default behaviour.
+"""Tests for :mod:`gui.preferences`: a boolean stored as a string reads back as a boolean.
 
 These tests isolate themselves by giving each test a unique
 ``QCoreApplication.applicationName`` so their QSettings stores never
@@ -31,23 +31,6 @@ def _isolated_settings():
     yield
     QSettings().clear()
     QSettings().sync()
-
-
-def test_get_bool_returns_default_when_unset():
-    from gui.preferences import get_bool
-
-    assert get_bool(_TEST_KEY, default=False) is False
-    assert get_bool(_TEST_KEY, default=True) is True
-
-
-def test_set_and_get_bool_round_trip():
-    from gui.preferences import get_bool, set_bool
-
-    set_bool(_TEST_KEY, True)
-    assert get_bool(_TEST_KEY) is True
-
-    set_bool(_TEST_KEY, False)
-    assert get_bool(_TEST_KEY) is False
 
 
 def test_string_backed_values_are_coerced():

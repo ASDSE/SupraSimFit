@@ -234,11 +234,9 @@ def test_a_real_ensight_export_opens_on_its_first_of_three_channels():
 
 
 @pytest.mark.skipif(not JASCO_FIXTURE.exists(), reason='JASCO fixture missing')
-def test_jasco_metadata_reaches_the_measurement_set():
+def test_the_files_table_names_the_format_a_file_was_read_as():
     ds = Dataset.open([str(JASCO_FIXTURE)])
 
-    sections = ds.ms.metadata['jasco_metadata']['sections']
-    assert sections['Measurement Information']['Ex wavelength'] == '415.0 nm'
     assert ds.files[0].format == 'JASCO export'
 
 

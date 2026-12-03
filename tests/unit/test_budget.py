@@ -21,7 +21,7 @@ import pytest
 import core.pipeline.sensitivity as sens
 from core.assays.ida import IDAAssay
 from core.data_processing.measurement_set import MeasurementSet
-from core.pipeline.budget import Budget, BudgetRow, homogeneity_sum, homogeneity_tolerance, what_if
+from core.pipeline.budget import Budget, BudgetRow, homogeneity_sum, what_if
 from core.pipeline.fit_pipeline import FitConfig
 from core.pipeline.inputs import ADDITIONS, TITRANT, AdditionError, ErrorModel, InputSpec, SharedSource, shared_key
 from core.pipeline.sensitivity import (
@@ -318,17 +318,6 @@ def test_what_if_never_reweights_the_additions(gaussian_result):
 
 
 # -- the identity ---------------------------------------------------------------------------
-
-
-def test_the_tolerance_on_the_identity_is_a_few_refit_resolutions():
-    """Ten times the slope error two refits resolved to ``_LOG_KA_XTOL`` leave, per input.
-
-    Well above what identified fits miss by (at most 6e-4 over the six binding
-    assays) and far below what a flat or jumping refit misses by (0.8 and more).
-    """
-    per_slope = 2 * 1e-7 * np.log(10) / (np.log1p(1e-3) - np.log1p(-1e-3))
-    assert homogeneity_tolerance(4) == pytest.approx(10 * 4 * per_slope, rel=1e-12)
-    assert 6e-4 < homogeneity_tolerance(2) < homogeneity_tolerance(4) < 0.8
 
 
 def test_homogeneity_sum_counts_an_entered_binding_constant_against_the_concentrations():

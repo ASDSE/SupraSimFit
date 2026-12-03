@@ -8,7 +8,6 @@ import numpy as np
 import pytest
 
 from core.assays.dba import DBAAssay
-from core.assays.dye_alone import DyeAloneAssay
 from core.assays.gda import GDAAssay
 from core.assays.ida import IDAAssay
 from core.pipeline.fit_pipeline import FitConfig, fit_assay
@@ -155,73 +154,6 @@ class TestDBAFailFast:
         kw['mode'] = 'invalid'
         with pytest.raises(ValueError, match='mode must be'):
             DBAAssay(**kw)
-
-
-class TestDyeAloneFailFast:
-    """DyeAlone constructor rejects invalid inputs."""
-
-    def test_mismatched_shapes_raises(self):
-        with pytest.raises(ValueError, match='same shape'):
-            DyeAloneAssay(
-                x_data=Q_(np.array([1, 2, 3]), 'M'),
-                y_data=Q_(np.array([1, 2]), 'au'),
-            )
-
-
-class TestBaseAssayContracts:
-    """Base assay properties and methods work correctly."""
-
-    def test_parameter_keys_from_registry(self):
-        """Assay exposes correct parameter_keys from registry."""
-        assay = GDAAssay(
-            x_data=Q_(np.array([1e-6]), 'M'),
-            y_data=Q_(np.array([100.0]), 'au'),
-            Ka_dye=Q_(1e6, '1/M'),
-            h0=Q_(10e-6, 'M'),
-            g0=Q_(5e-6, 'M'),
-        )
-        assert assay.parameter_keys == ('Ka_guest', 'I0', 'I_dye_free', 'I_dye_bound')
-
-    def test_params_to_dict(self):
-        """params_to_dict maps array values to parameter names."""
-        assay = GDAAssay(
-            x_data=Q_(np.array([1e-6]), 'M'),
-            y_data=Q_(np.array([100.0]), 'au'),
-            Ka_dye=Q_(1e6, '1/M'),
-            h0=Q_(10e-6, 'M'),
-            g0=Q_(5e-6, 'M'),
-        )
-        params = np.array([1.5e6, 50.0, 1000.0, 5000.0])
-        d = assay.params_to_dict(params)
-        assert d == {
-            'Ka_guest': 1.5e6,
-            'I0': 50.0,
-            'I_dye_free': 1000.0,
-            'I_dye_bound': 5000.0,
-        }
-
-    def test_residuals_correct(self):
-        """Residuals = observed - predicted, hand-computed for a linear model.
-
-        slope=1e8, intercept=100 → predictions [100, 200, 300];
-        observed [100, 210, 290] → residuals [0, 10, -10].
-        """
-        assay = DyeAloneAssay(
-            x_data=Q_(np.array([0, 1e-6, 2e-6]), 'M'),
-            y_data=Q_(np.array([100.0, 210.0, 290.0]), 'au'),
-        )
-        params = np.array([1e8, 100.0])  # slope, intercept
-        resid = assay.residuals(params)
-        np.testing.assert_allclose(resid.magnitude, [0.0, 10.0, -10.0], atol=1e-9)
-
-    def test_sum_squared_residuals(self):
-        """SSR hand-computed: 0² + 10² + (-10)² = 200."""
-        assay = DyeAloneAssay(
-            x_data=Q_(np.array([0, 1e-6, 2e-6]), 'M'),
-            y_data=Q_(np.array([100.0, 210.0, 290.0]), 'au'),
-        )
-        params = np.array([1e8, 100.0])
-        assert assay.sum_squared_residuals(params) == pytest.approx(200.0)
 
 
 class TestFitRefusals:
