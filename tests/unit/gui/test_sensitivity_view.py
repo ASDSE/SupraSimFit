@@ -42,23 +42,19 @@ V_MARGIN = 0.03
 
 
 @pytest.fixture
-def session(qapp, monkeypatch):
-    from gui.fitting_session import FittingSession
-
+def session(qapp, monkeypatch, make_session):
     def refuse(*args):
         raise AssertionError(f'a dialog would have blocked the test: {args[1:]}')
 
     for kind in ('warning', 'information', 'question'):
         monkeypatch.setattr(f'gui.fitting_session.QMessageBox.{kind}', refuse)
 
-    made = FittingSession()
+    made = make_session()
     made.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
     made.resize(1200, 800)
     made.show()
     made.show_view('Sensitivity')
-    yield made
-    made.model.shutdown()
-    made.close()
+    return made
 
 
 def _hold(session, result, note=None) -> None:
@@ -70,12 +66,10 @@ def _hold(session, result, note=None) -> None:
     model.changed.emit(Change.SENSITIVITY)
 
 
-def test_building_a_session_and_drawing_a_run_flashes_no_window(qapp):
+def test_building_a_session_and_drawing_a_run_flashes_no_window(qapp, make_session):
     """A widget shown before it has a parent is a window of its own for that moment: on a desktop it flashes."""
     from PyQt6.QtCore import QEvent, QObject
     from PyQt6.QtWidgets import QWidget
-
-    from gui.fitting_session import FittingSession
 
     class Shown(QObject):
         def __init__(self):
@@ -95,7 +89,7 @@ def test_building_a_session_and_drawing_a_run_flashes_no_window(qapp):
     shown = Shown()
     qapp.installEventFilter(shown)
     try:
-        made = FittingSession()
+        made = make_session()
         made.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
         made.show()
         made.show_view('Sensitivity')
@@ -105,8 +99,6 @@ def test_building_a_session_and_drawing_a_run_flashes_no_window(qapp):
     finally:
         qapp.removeEventFilter(shown)
     assert shown.windows == []
-    made.model.shutdown()
-    made.close()
 
 
 def test_before_any_run_the_view_says_what_to_do_with_the_platform_s_shortcut(session):
@@ -518,25 +510,21 @@ def test_worker_delivers_a_held_back_count_as_soon_as_a_cancel_is_seen(qapp, mon
 
 
 @pytest.fixture
-def demo_session(qapp, monkeypatch):
+def demo_session(qapp, monkeypatch, make_session):
     """A session with the demo IDA data and σ 5 % on each of its four inputs; its warnings are collected."""
     from PyQt6.QtWidgets import QMessageBox
-
-    from gui.fitting_session import FittingSession
 
     warnings = []
     monkeypatch.setattr('gui.fitting_session.QMessageBox.warning', lambda *args: warnings.append(args))
     monkeypatch.setattr('gui.fitting_session.QMessageBox.question', lambda *args: QMessageBox.StandardButton.Yes)
-    made = FittingSession()
+    made = make_session()
     state_binding(made, assay_type=AssayType.IDA)
     made.model.load_files([IDA_DATA])
     form = made.model.uncertainty
     form.set_specs({key: InputSpec.sigma_pct(5.0) for key in form.keys})
     made.model.uncertainty_edited()
     made.warnings = warnings
-    yield made
-    made.model.shutdown()
-    made.close()
+    return made
 
 
 def _wait_for_worker(session, qapp):

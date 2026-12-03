@@ -29,6 +29,28 @@ def qapp():
     QSettings().clear()
 
 
+def settle(qapp) -> None:
+    """Deliver every queued event, the deferred deletions too, and collect garbage, until the widget count holds.
+
+    Qt holds a ``deleteLater`` until the event loop it was called from returns,
+    and there is none in a test, so the deletions are sent by their own type. A
+    session holding data takes two passes: its widgets go with the deferred
+    deletions, and the Python objects they kept alive with the collection after.
+    """
+    from PyQt6.QtCore import QEvent
+    from PyQt6.QtWidgets import QApplication
+
+    last = -1
+    for _ in range(10):
+        qapp.processEvents()
+        qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
+        gc.collect()
+        count = len(QApplication.allWidgets())
+        if count == last:
+            return
+        last = count
+
+
 @pytest.fixture(autouse=True)
 def _free_dropped_widgets(qapp):
     """Destroy the widgets a test drops, while no Qt event is being handled.
@@ -36,12 +58,63 @@ def _free_dropped_widgets(qapp):
     A dropped top-level widget caught in a reference cycle outlives its test
     and still owns the items of its graphics scene. Freeing it while one of its
     own queued events is being delivered leaves Qt walking freed items, so each
-    test ends by collecting garbage and draining the event queue instead.
+    test ends by settling instead.
     """
     yield
-    gc.collect()
-    qapp.processEvents()
-    qapp.sendPostedEvents(None, 0)
+    settle(qapp)
+
+
+@pytest.fixture
+def make_session(qapp):
+    """Build sessions that are stopped, deleted and freed when the test ends."""
+    from PyQt6 import sip
+
+    from gui.fitting_session import FittingSession
+
+    made = []
+
+    def build():
+        session = FittingSession()
+        made.append(session)
+        return session
+
+    yield build
+    for session in made:
+        if not sip.isdeleted(session):
+            session.model.shutdown()
+            session.close()
+            session.deleteLater()
+    made.clear()
+    settle(qapp)
+
+
+@pytest.fixture
+def make_window(qapp, monkeypatch):
+    """Build main windows off screen with the startup update check switched off, closed and freed when the test ends.
+
+    Closing a window stops the work of every session it holds.
+    """
+    from PyQt6 import sip
+    from PyQt6.QtCore import Qt
+
+    from gui.main_window import FittingMainWindow
+
+    monkeypatch.setattr(FittingMainWindow, '_run_update_check', lambda self, silent: None)
+    made = []
+
+    def build():
+        window = FittingMainWindow()
+        window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+        made.append(window)
+        return window
+
+    yield build
+    for window in made:
+        if not sip.isdeleted(window):
+            window.close()
+            window.deleteLater()
+    made.clear()
+    settle(qapp)
 
 
 @pytest.fixture(scope='session')

@@ -127,62 +127,52 @@ def _measured():
     return MeasurementSet(concentrations=np.arange(1.0, 4.0), signals=np.ones((1, 3)), replica_ids=('a',))
 
 
-def _import_results(monkeypatch, tmp_path):
-    from gui.fitting_session import FittingSession
-
-    session = FittingSession()
+def _import_results(make_session, monkeypatch, tmp_path):
+    session = make_session()
     monkeypatch.setattr('gui.fitting_session.QFileDialog.getOpenFileName', lambda *a: (str(tmp_path / 'r.json'), ''))
     monkeypatch.setattr('gui.session.import_results', _broken)
-    return session, session.import_results
+    return session.import_results
 
 
-def _export_raw_data(monkeypatch, tmp_path):
-    from gui.fitting_session import FittingSession
-
-    session = FittingSession()
+def _export_raw_data(make_session, monkeypatch, tmp_path):
+    session = make_session()
     session.model.load(_measured(), str(tmp_path / 'data.csv'))
     monkeypatch.setattr('gui.fitting_session.QFileDialog.getSaveFileName', lambda *a: (str(tmp_path / 'raw.txt'), ''))
     monkeypatch.setattr('core.io.formats.measurement_writer.write_measurements_txt', _broken)
-    return session, session.export_raw_data
+    return session.export_raw_data
 
 
-def _export_plot(monkeypatch, tmp_path):
-    from gui.fitting_session import FittingSession
-
-    session = FittingSession()
+def _export_plot(make_session, monkeypatch, tmp_path):
+    session = make_session()
     session.model.load(_measured(), str(tmp_path / 'data.csv'))
     monkeypatch.setattr('gui.fitting_session.QFileDialog.getSaveFileName', lambda *a: (str(tmp_path / 'p.png'), ''))
     monkeypatch.setattr(session._measurements, 'export_image', _broken)
-    return session, lambda: session.export_plot('Measurements')
+    return lambda: session.export_plot('Measurements')
 
 
-def _load_vector(monkeypatch, tmp_path):
-    from gui.fitting_session import FittingSession
-
-    session = FittingSession()
+def _load_vector(make_session, monkeypatch, tmp_path):
+    session = make_session()
     monkeypatch.setattr('gui.views.simulation.QFileDialog.getOpenFileName', lambda *a: (str(tmp_path / 'c.json'), ''))
     monkeypatch.setattr('gui.views.simulation.read_raw_concentrations', _broken)
-    return session, session._simulation.load_vector
+    return session._simulation.load_vector
 
 
-def _export_batch(monkeypatch, tmp_path):
+def _export_batch(make_session, monkeypatch, tmp_path):
     from gui.session import ExportableArtefact, export_batch
 
     art = ExportableArtefact('report', 'Report', '.txt', True, writer=_broken)
-    return None, lambda: export_batch([art], tmp_path, 'run')
+    return lambda: export_batch([art], tmp_path, 'run')
 
 
 @pytest.mark.parametrize('action', [_import_results, _export_raw_data, _export_plot, _load_vector, _export_batch])
 def test_a_failure_said_in_a_generic_sentence_leaves_its_traceback_in_the_log(
-    qapp, monkeypatch, tmp_path, boundary, action
+    qapp, monkeypatch, tmp_path, boundary, make_session, action
 ):
     """Where a failure is caught and said in the app's own words, the error behind it is still in the log."""
     log_file, _said = boundary
-    owner, run = action(monkeypatch, tmp_path)
+    run = action(make_session, monkeypatch, tmp_path)
     run()
 
     logged = log_file.read_text(encoding='utf-8')
     assert "TypeError: unsupported operand type(s) for *: 'NoneType' and 'float' in _broken" in logged
     assert 'Traceback' in logged
-    if owner is not None:
-        owner.close()

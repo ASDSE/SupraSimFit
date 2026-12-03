@@ -26,21 +26,17 @@ SLACK = {'side': 3, 'top': space(3)}
 
 
 @pytest.fixture
-def session(qapp, monkeypatch):
-    from gui.fitting_session import FittingSession
-
+def session(qapp, monkeypatch, make_session):
     def refuse(*args):
         raise AssertionError(f'a dialog would have blocked the test: {args[1:]}')
 
     for kind in ('warning', 'information', 'question'):
         monkeypatch.setattr(f'gui.fitting_session.QMessageBox.{kind}', refuse)
-    made = FittingSession()
+    made = make_session()
     made.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
     made.resize(1440, 900)
     made.show()
-    yield made
-    made.model.shutdown()
-    made.close()
+    return made
 
 
 def margins(path) -> dict[str, float]:

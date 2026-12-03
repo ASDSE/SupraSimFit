@@ -18,18 +18,11 @@ _IDA_DATA = Path(__file__).resolve().parents[3] / 'data' / 'IDA_system.txt'
 
 
 @pytest.fixture
-def window(qapp, monkeypatch):
-    from PyQt6.QtCore import Qt
-
-    from gui.main_window import FittingMainWindow
-
-    monkeypatch.setattr(FittingMainWindow, '_run_update_check', lambda self, silent: None)
-    win = FittingMainWindow()
-    win.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+def window(qapp, make_window):
+    win = make_window()
     win.show()
     qapp.processEvents()
-    yield win
-    win.close()
+    return win
 
 
 def test_the_switcher_lists_every_session_and_choosing_one_puts_it_on_screen(qapp, window):

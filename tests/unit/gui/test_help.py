@@ -25,18 +25,11 @@ def help_off_screen(monkeypatch):
 
 
 @pytest.fixture
-def window(qapp, monkeypatch):
-    from PyQt6.QtCore import Qt
-
-    from gui.main_window import FittingMainWindow
-
-    monkeypatch.setattr(FittingMainWindow, '_run_update_check', lambda self, silent: None)
-    w = FittingMainWindow()
-    w.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
+def window(qapp, make_window):
+    w = make_window()
     w.show()
     qapp.processEvents()
-    yield w
-    w.close()
+    return w
 
 
 def test_toolbar_help_opens_one_non_modal_window_at_the_section_of_each_view(qapp, window, help_off_screen):

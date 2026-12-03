@@ -28,23 +28,20 @@ from tests.unit.gui.test_results import _stepwise, aware_result, result  # noqa:
 
 
 @pytest.fixture
-def session(qapp, monkeypatch):
-    from gui.fitting_session import FittingSession
-
+def session(qapp, monkeypatch, make_session):
     def refuse(*args):
         raise AssertionError(f'a dialog would have blocked the test: {args[1:]}')
 
     for kind in ('warning', 'information', 'question'):
         monkeypatch.setattr(f'gui.fitting_session.QMessageBox.{kind}', refuse)
 
-    made = FittingSession()
+    made = make_session()
     made.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
     made.resize(1200, 800)
     made.show()
     made.show_view('Ka confidence')
     yield made
     made.model._profile_worker = None
-    made.close()
 
 
 def _show(session, fit, profile=None, *, running=False, error=None) -> None:

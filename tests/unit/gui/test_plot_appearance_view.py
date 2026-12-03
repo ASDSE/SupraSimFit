@@ -27,16 +27,12 @@ from tests.unit.gui.test_results import fit_on, four_replicates  # noqa: E402
 
 
 @pytest.fixture
-def session(qapp):
+def session(qapp, make_session):
     from PyQt6.QtCore import QCoreApplication, QSettings
-
-    from gui.fitting_session import FittingSession
 
     QCoreApplication.setApplicationName(f'plot_appearance_view_{uuid.uuid4().hex[:8]}')
     QSettings().clear()
-    made = FittingSession()
-    yield made
-    made.close()
+    yield make_session()
     QSettings().clear()
 
 
@@ -254,8 +250,7 @@ def test_the_head_of_a_saved_figure_reads_in_the_axis_text_size(qapp):
         head.close()
 
 
-def test_use_for_new_sessions_stores_this_appearance_and_reset_gives_back_the_built_in_one(session):
-    from gui.fitting_session import FittingSession
+def test_use_for_new_sessions_stores_this_appearance_and_reset_gives_back_the_built_in_one(session, make_session):
     from gui.preferences import plot_appearance_default
 
     view = session._appearance
@@ -264,12 +259,9 @@ def test_use_for_new_sessions_stores_this_appearance_and_reset_gives_back_the_bu
     assert view.use_for_new.isEnabled()
 
     view.use_for_new.click()
-    new = FittingSession()
-    try:
-        assert plot_appearance_default() == CHANGED and new.model.plot_appearance == CHANGED
-        assert not view.use_for_new.isEnabled()
-    finally:
-        new.close()
+    new = make_session()
+    assert plot_appearance_default() == CHANGED and new.model.plot_appearance == CHANGED
+    assert not view.use_for_new.isEnabled()
 
     view.reset.click()
     assert session.model.plot_appearance == BUILT_IN
@@ -447,22 +439,17 @@ def test_the_legend_marks_each_replicate_in_the_colour_its_points_are_drawn_in(q
         assert nearest == index, f'{kind} {index}'
 
 
-def test_opening_plot_appearance_reads_what_another_session_stored(session):
+def test_opening_plot_appearance_reads_what_another_session_stored(session, make_session):
     """Another session may store the appearance for new sessions; this one's button follows on opening."""
-    from gui.fitting_session import FittingSession
-
     session.model.set_plot_appearance(CHANGED)
     assert session._appearance.use_for_new.isEnabled()
-    other = FittingSession()
-    try:
-        other.model.set_plot_appearance(CHANGED)
-        other._appearance.use_for_new.click()
+    other = make_session()
+    other.model.set_plot_appearance(CHANGED)
+    other._appearance.use_for_new.click()
 
-        session.show_view('Plot appearance')
-        view = session._appearance
-        assert not view.use_for_new.isEnabled()
-    finally:
-        other.close()
+    session.show_view('Plot appearance')
+    view = session._appearance
+    assert not view.use_for_new.isEnabled()
 
 
 def test_export_results_and_the_batch_json_record_the_session_s_appearance(session, monkeypatch, tmp_path):
@@ -536,21 +523,19 @@ def test_import_results_says_so_when_the_file_s_appearance_cannot_be_read(sessio
     assert session.model.plot_appearance == BUILT_IN and session.model.held_fit_results  # the results still came in
 
 
-def test_a_new_session_says_nothing_of_a_stored_choice_the_launch_already_reset(qapp, monkeypatch):
+def test_a_new_session_says_nothing_of_a_stored_choice_the_launch_already_reset(qapp, monkeypatch, make_window):
     """A stored choice this version does not offer is said once, as the app starts, never per session."""
     import json
 
     from PyQt6.QtCore import QCoreApplication, QSettings
 
-    from gui.main_window import FittingMainWindow
     from gui.preferences import PLOT_APPEARANCE_KEY
 
     QCoreApplication.setApplicationName(f'plot_appearance_window_{uuid.uuid4().hex[:8]}')
     QSettings().clear()
     shown = []
     monkeypatch.setattr('gui.main_window.QMessageBox.warning', lambda *args: shown.append(args[1:]))
-    monkeypatch.setattr(FittingMainWindow, '_run_update_check', lambda self, silent: None)
-    window = FittingMainWindow()
+    window = make_window()
     try:
         assert shown == []
         QSettings().setValue(PLOT_APPEARANCE_KEY, json.dumps({'replicate_colour': 'blue', 'replicate_size': 'large'}))
@@ -560,5 +545,4 @@ def test_a_new_session_says_nothing_of_a_stored_choice_the_launch_already_reset(
         assert shown == []
         assert window._sessions[-1].model.plot_appearance.replicate_size == 'large'
     finally:
-        window.close()
         QSettings().clear()

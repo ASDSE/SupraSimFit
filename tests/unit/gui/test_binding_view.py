@@ -20,18 +20,14 @@ from tests.unit.gui.session_setup import state_binding, state_dilution  # noqa: 
 
 
 @pytest.fixture
-def session(qapp):
-    from gui.fitting_session import FittingSession
-
-    session = FittingSession()
+def session(qapp, make_session):
+    session = make_session()
     session.resize(1100, 1400)
     session.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
     session.show_view('Binding model')
     session.show()
     qapp.processEvents()
-    yield session
-    session.model.shutdown()
-    session.close()
+    return session
 
 
 def _tab_order(start, wanted: list) -> list:

@@ -25,18 +25,15 @@ _IDA_DATA = Path(__file__).resolve().parents[3] / 'data' / 'IDA_system.txt'
 
 
 @pytest.fixture
-def analysed_session(qapp, monkeypatch):
+def analysed_session(qapp, monkeypatch, make_session):
     """Build a session on the IDA data showing a given sensitivity run."""
     from core.assays.registry import AssayType
-    from gui.fitting_session import FittingSession
     from tests.unit.gui.sensitivity_results import made_on as _made_on
 
     monkeypatch.setattr('gui.fitting_session.QMessageBox.warning', lambda *args: None)
-    sessions = []
 
     def build(result=None):
-        session = FittingSession()
-        sessions.append(session)
+        session = make_session()
         state_binding(session, assay_type=AssayType.IDA)
         session.model.load_files([str(_IDA_DATA)])
         if result is None:
@@ -49,9 +46,7 @@ def analysed_session(qapp, monkeypatch):
         assert session.model.sensitivity_note is None, 'the run has to be the one the session is showing'
         return session
 
-    yield build
-    for session in sessions:
-        session.model.shutdown()
+    return build
 
 
 def _artefact(session, key):

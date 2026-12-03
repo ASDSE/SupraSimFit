@@ -255,11 +255,9 @@ def test_another_plot_text_size_keeps_the_zoom(plot):
     assert plot.navigation.tool.isEnabled()
 
 
-def test_data_loaded_after_a_zoom_of_the_empty_measurements_plot_are_in_view(qapp):
+def test_data_loaded_after_a_zoom_of_the_empty_measurements_plot_are_in_view(qapp, make_session):
     """The empty Measurements plot zoomed by a notch, then data loaded: the data are in view."""
-    from gui.fitting_session import FittingSession
-
-    session = FittingSession()
+    session = make_session()
     session.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
     session.resize(1200, 800)
     session.show()
@@ -276,14 +274,11 @@ def test_data_loaded_after_a_zoom_of_the_empty_measurements_plot_are_in_view(qap
     assert plot.data is not None
     assert _x_in_view(plot, plot.data, session.model.settings.display_unit)
     assert not plot.navigation.tool.isEnabled()
-    session.close()
 
 
 @pytest.mark.parametrize('view', ['Measurements', 'Fit results', 'Plot appearance'])
-def test_every_titration_header_carries_the_reset_view_tool(qapp, view):
-    from gui.fitting_session import FittingSession
-
-    session = FittingSession()
+def test_every_titration_header_carries_the_reset_view_tool(qapp, make_session, view):
+    session = make_session()
     page = {
         'Measurements': session._measurements,
         'Fit results': session._results,
@@ -292,7 +287,6 @@ def test_every_titration_header_carries_the_reset_view_tool(qapp, view):
     tool = page.plot.navigation.tool
     assert page.canvas.isAncestorOf(tool)
     assert tool.accessibleName() == 'Reset the view of the titration plot'
-    session.close()
 
 
 def test_the_tool_looks_disabled_while_the_view_is_on_auto_range(plot):

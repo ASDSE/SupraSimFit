@@ -973,10 +973,13 @@ class SensitivityView(QObject):
         return fit if note is None else None
 
     def _restyle(self) -> None:
-        bar = self.area.verticalScrollBar()
-        position = bar.value()
+        self._scrolled_to = self.area.verticalScrollBar().value()
         self.refresh()
-        QTimer.singleShot(0, lambda: bar.setValue(position))
+        QTimer.singleShot(0, self._restore_scroll)
+
+    def _restore_scroll(self) -> None:
+        # A bound method of the view, so the timer is dropped with a view deleted before it fires.
+        self.area.verticalScrollBar().setValue(self._scrolled_to)
 
     def _on_changed(self, what: Change) -> None:
         drawn_from = (

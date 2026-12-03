@@ -26,17 +26,12 @@ from tests.unit.gui.menus import settle, sweep  # noqa: E402
 
 
 @pytest.fixture
-def window(qapp, monkeypatch):
-    from gui.main_window import FittingMainWindow
-
-    monkeypatch.setattr(FittingMainWindow, '_run_update_check', lambda self, silent: None)
-    made = FittingMainWindow()
-    made.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+def window(qapp, make_window):
+    made = make_window()
     made.resize(1440, 900)
     made.show()
     settle(qapp)
-    yield made
-    made.close()
+    return made
 
 
 def _host(qapp, layout, width: int) -> QWidget:

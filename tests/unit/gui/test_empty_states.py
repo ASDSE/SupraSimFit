@@ -16,7 +16,7 @@ import pytest
 
 pytest.importorskip('PyQt6')
 
-from PyQt6.QtCore import QSettings, Qt  # noqa: E402
+from PyQt6.QtCore import QSettings  # noqa: E402
 from PyQt6.QtWidgets import QAbstractButton, QLabel, QPushButton, QWidget  # noqa: E402
 
 from core.pipeline.varpro import FitCancelled  # noqa: E402
@@ -31,20 +31,13 @@ LOAD, DEMO = 'Load data…', 'Try the demo data'
 
 
 @pytest.fixture
-def window(qapp, monkeypatch):
-    from gui.main_window import FittingMainWindow
-
+def window(qapp, monkeypatch, make_window):
     shown: list[tuple] = []
     monkeypatch.setattr('gui.fitting_session.QMessageBox.warning', lambda *args: shown.append(args))
-    monkeypatch.setattr(FittingMainWindow, '_run_update_check', lambda self, silent: None)
-    win = FittingMainWindow()
-    win.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    win = make_window()
     win.show()
     qapp.processEvents()
     yield win
-    for session in win._sessions:
-        session.model.shutdown()
-    win.close()
     assert shown == []
 
 

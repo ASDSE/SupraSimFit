@@ -27,13 +27,10 @@ GUI = Path(__file__).resolve().parents[3] / 'gui'
 
 
 @pytest.fixture
-def session(qapp):
-    from gui.fitting_session import FittingSession
-
-    made = FittingSession()
+def session(qapp, make_session):
+    made = make_session()
     yield made
     made.model._fit_worker = None
-    made.close()
 
 
 def _fitted(session):

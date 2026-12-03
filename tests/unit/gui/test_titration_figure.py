@@ -25,12 +25,8 @@ from tests.unit.gui.test_results import fit_on, four_replicates  # noqa: E402
 
 
 @pytest.fixture
-def session(qapp):
-    from gui.fitting_session import FittingSession
-
-    made = FittingSession()
-    yield made
-    made.close()
+def session(qapp, make_session):
+    return make_session()
 
 
 @pytest.fixture

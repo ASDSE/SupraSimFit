@@ -38,10 +38,8 @@ _CLEARS_WITHIN = 2.0
 
 
 @pytest.fixture
-def window(qapp, monkeypatch):
+def window(qapp, monkeypatch, make_window):
     """A main window off screen, short enough that the side panels scroll; every dialog it raises recorded."""
-    from gui.main_window import FittingMainWindow
-
     said: list[str] = []
 
     def say(_parent, title, *_args, **_kwargs):
@@ -49,18 +47,15 @@ def window(qapp, monkeypatch):
 
     for kind in ('warning', 'information'):
         monkeypatch.setattr(f'gui.fitting_session.QMessageBox.{kind}', say)
-    monkeypatch.setattr(FittingMainWindow, '_run_update_check', lambda self, silent: None)
     # A mark that clears at once, so a test sees it come and go without waiting the designed while.
     monkeypatch.setitem(tokens.DURATION, 'reveal-mark', 30)
-    made = FittingMainWindow()
-    made.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    made = make_window()
     made.resize(1280, 560)
     made.show()
     made.said = said
     yield made
     session = made.active_session()
     session.model._fit_worker = session.model._profile_worker = None
-    made.close()
 
 
 def _settle(qapp) -> None:

@@ -195,18 +195,11 @@ def test_the_form_takes_a_binding_models_conditions_and_stock_in_their_units():
 
 
 @pytest.fixture
-def window(qapp, monkeypatch):
-    from PyQt6.QtCore import Qt
-
-    from gui.main_window import FittingMainWindow
-
-    monkeypatch.setattr(FittingMainWindow, '_run_update_check', lambda self, silent: None)
-    made = FittingMainWindow()
-    made.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+def window(qapp, make_window):
+    made = make_window()
     made.show()
     qapp.processEvents()
-    yield made
-    made.close()
+    return made
 
 
 def test_tools_simulate_shows_the_simulation(qapp, window):

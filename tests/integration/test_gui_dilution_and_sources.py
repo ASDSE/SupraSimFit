@@ -32,6 +32,7 @@ from core.pipeline.inputs import SharedSource, shared_key  # noqa: E402
 from core.pipeline.results_io import verify_imported_result  # noqa: E402
 from core.units import Q_  # noqa: E402
 from tests.conftest import IDA_TRUE  # noqa: E402
+from tests.unit.gui.conftest import settle  # noqa: E402
 
 #: The stock the titrant was added from: ten times the last titrant
 #: concentration, so the sample is at 90 % of its starting concentration by the
@@ -108,6 +109,8 @@ def make_session(qapp, monkeypatch):
     yield build
     for session in built:
         session.model.shutdown()
+        session.deleteLater()
+    settle(qapp)
 
 
 def test_a_diluted_fit_with_a_shared_source_is_read_back_as_the_fit_it_was(qapp, make_session, tmp_path):

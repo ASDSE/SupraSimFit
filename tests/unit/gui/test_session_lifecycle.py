@@ -21,7 +21,7 @@ import pytest
 
 pytest.importorskip('PyQt6')
 
-from PyQt6.QtCore import QEvent, QThread  # noqa: E402
+from PyQt6.QtCore import QThread  # noqa: E402
 
 from core.assays.registry import AssayType  # noqa: E402
 from core.pipeline.fit_pipeline import FitConfig  # noqa: E402
@@ -29,6 +29,7 @@ from core.pipeline.inputs import ErrorModel, InputSpec, SharedSource  # noqa: E4
 from core.pipeline.varpro import FitCancelled  # noqa: E402
 from core.units import Q_  # noqa: E402
 from gui.widgets.assay_conditions import assay_class  # noqa: E402
+from tests.unit.gui.conftest import settle  # noqa: E402
 from tests.unit.gui.sensitivity_results import fake_run as _fake_run  # noqa: E402
 from tests.unit.gui.sensitivity_results import made_on as _made_on  # noqa: E402
 from tests.unit.gui.sensitivity_results import sobol_result as _sobol_result  # noqa: E402
@@ -43,17 +44,6 @@ def _wait_until(qapp, condition, timeout: float = 60.0) -> None:
         assert time.monotonic() < deadline, 'timed out waiting for a background worker'
         qapp.processEvents()
         time.sleep(0.01)
-
-
-def _settle(qapp) -> None:
-    """Deliver what is queued, including the deferred deletions a finished worker asks for.
-
-    Qt holds a ``deleteLater`` until the event loop it was called from returns,
-    and there is none in a test, so the deletions are sent by their own type.
-    """
-    for _ in range(3):
-        qapp.processEvents()
-        qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 @pytest.fixture
@@ -113,23 +103,13 @@ def _state_shared_source(session, source: SharedSource) -> None:
     session.model.uncertainty_edited()
 
 
-def _session(dialogs):
+def _session(make_session):
     """A session on the bundled IDA dataset, ready to fit and to analyse."""
-    from gui.fitting_session import FittingSession
-
-    session = FittingSession()
+    session = make_session()
     state_binding(session, assay_type=AssayType.IDA, per_replica=False)
     session.model.load_files([str(_IDA_DATA)])
     _state_an_uncertainty(session)
     return session
-
-
-def _window(monkeypatch):
-    """A main window with the startup update check switched off."""
-    from gui.main_window import FittingMainWindow
-
-    monkeypatch.setattr(FittingMainWindow, '_run_update_check', lambda self, silent: None)
-    return FittingMainWindow()
 
 
 def _load(session) -> None:
@@ -138,8 +118,10 @@ def _load(session) -> None:
     _state_an_uncertainty(session)
 
 
-def test_closing_a_session_mid_fit_stops_the_fit_and_leaves_no_thread_running(qapp, monkeypatch, dialogs, watchful_fit):
-    window = _window(monkeypatch)
+def test_closing_a_session_mid_fit_stops_the_fit_and_leaves_no_thread_running(
+    qapp, monkeypatch, dialogs, watchful_fit, make_window
+):
+    window = make_window()
     window._new_session()
     session = window.active_session()
     _load(session)
@@ -155,11 +137,11 @@ def test_closing_a_session_mid_fit_stops_the_fit_and_leaves_no_thread_running(qa
 
 
 def test_closing_a_session_mid_sensitivity_stops_the_run_and_its_worker_processes(
-    qapp, monkeypatch, dialogs, watchful_sensitivity
+    qapp, monkeypatch, dialogs, watchful_sensitivity, make_window
 ):
     import multiprocessing
 
-    window = _window(monkeypatch)
+    window = make_window()
     window._new_session()
     session = window.active_session()
     _load(session)
@@ -177,9 +159,11 @@ def test_closing_a_session_mid_sensitivity_stops_the_run_and_its_worker_processe
     assert dialogs == []
 
 
-def test_closing_a_session_mid_run_takes_its_work_off_the_status_bar(qapp, monkeypatch, dialogs, watchful_sensitivity):
+def test_closing_a_session_mid_run_takes_its_work_off_the_status_bar(
+    qapp, monkeypatch, dialogs, watchful_sensitivity, make_window
+):
     """The status bar lists every running session: a closed one left standing reads as a run still going."""
-    window = _window(monkeypatch)
+    window = make_window()
     window._new_session()
     session = window.active_session()
     _load(session)
@@ -190,14 +174,14 @@ def test_closing_a_session_mid_run_takes_its_work_off_the_status_bar(qapp, monke
     assert f'{name} Sensitivity 74' in window._status.text.full_text
 
     window._close_session(session)
-    _settle(qapp)
+    settle(qapp)
 
     assert name not in window._status.text.full_text
     assert window._status.text.full_text.startswith('Ready')
 
 
-def test_closing_the_last_session_leaves_an_empty_new_session(qapp, monkeypatch, dialogs):
-    window = _window(monkeypatch)
+def test_closing_the_last_session_leaves_an_empty_new_session(qapp, monkeypatch, dialogs, make_window):
+    window = make_window()
     (only,) = window.sessions()
     _load(only)
 
@@ -232,12 +216,14 @@ def test_a_worker_whose_thread_ends_as_the_wait_runs_out_is_let_go_of(qapp):
     workers.retire(worker)
 
     assert worker not in workers._RUNNING_ON
-    _settle(qapp)
+    settle(qapp)
     with pytest.raises(RuntimeError):
         worker.isRunning()  # its object is gone
 
 
-def test_every_run_is_asked_to_stop_before_any_of_them_is_waited_for(qapp, monkeypatch, dialogs, watchful_fit):
+def test_every_run_is_asked_to_stop_before_any_of_them_is_waited_for(
+    qapp, monkeypatch, dialogs, watchful_fit, make_window
+):
     """Each run ends at its next cancel check, so asking them all first lets their stopping overlap.
 
     Waiting for one run before asking the next to stop adds their stopping
@@ -252,7 +238,7 @@ def test_every_run_is_asked_to_stop_before_any_of_them_is_waited_for(qapp, monke
         raise FitCancelled('The Ka profile was stopped.')
 
     monkeypatch.setattr(workers, 'fit_profile', watchful_profile)
-    window = _window(monkeypatch)
+    window = make_window()
     first = window.active_session()
     _load(first)
     window._new_session()
@@ -283,11 +269,13 @@ def test_every_run_is_asked_to_stop_before_any_of_them_is_waited_for(qapp, monke
     assert all(not worker.isRunning() for worker in running)
 
 
-def test_stopping_a_fit_leaves_the_session_as_it_was_and_lets_the_next_fit_start(qapp, dialogs, monkeypatch):
+def test_stopping_a_fit_leaves_the_session_as_it_was_and_lets_the_next_fit_start(
+    qapp, dialogs, monkeypatch, make_session
+):
     """A cancelled fit reports nothing: the result already on the tab stands, and a new fit starts straight away."""
     from gui import workers
 
-    session = _session(dialogs)
+    session = _session(make_session)
     session.model.uncertainty.set_specs({})  # every input exact, so this first fit is the quick one
     session.model.uncertainty_edited()
     session.run_fit()
@@ -320,16 +308,16 @@ def test_stopping_a_fit_leaves_the_session_as_it_was_and_lets_the_next_fit_start
 
     assert session.model.fit_running() and dialogs == []
     session.model.shutdown()
-    _settle(qapp)
+    settle(qapp)
     with pytest.raises(RuntimeError):
         worker.isRunning()  # the cancelled fit's worker was retired, not left for the tab to destroy
 
 
 def test_the_primary_action_stops_the_running_fit_and_follows_the_session_on_screen(
-    qapp, monkeypatch, dialogs, watchful_fit
+    qapp, monkeypatch, dialogs, watchful_fit, make_window
 ):
     """The toolbar's primary action belongs to the session on screen: it runs that session's fit, and stops it."""
-    window = _window(monkeypatch)
+    window = make_window()
     running = window.active_session()
     _load(running)
     running.run_fit()
@@ -356,8 +344,10 @@ def test_the_primary_action_stops_the_running_fit_and_follows_the_session_on_scr
     window.close()
 
 
-def test_the_primary_action_runs_the_analysis_in_sensitivity(qapp, monkeypatch, dialogs, watchful_sensitivity):
-    window = _window(monkeypatch)
+def test_the_primary_action_runs_the_analysis_in_sensitivity(
+    qapp, monkeypatch, dialogs, watchful_sensitivity, make_window
+):
+    window = make_window()
     session = window.active_session()
     _load(session)
     window.show_view('Sensitivity')
@@ -369,11 +359,11 @@ def test_the_primary_action_runs_the_analysis_in_sensitivity(qapp, monkeypatch, 
     window.close()
 
 
-def test_the_demo_states_typical_input_uncertainties_and_says_so(qapp, dialogs, watchful_fit):
+def test_the_demo_states_typical_input_uncertainties_and_says_so(qapp, dialogs, watchful_fit, make_session):
     """Demo IDA runs from its own settings whatever the session held, and its first fit shows an input-aware interval."""
     from core.pipeline.inputs import TITRANT
 
-    session = _session(dialogs)
+    session = _session(make_session)
     _state_shared_source(session, SharedSource('Host and dye stock', 4.0, ('h0', 'd0')))
     state_binding(session, bounds={'Ka_guest': (1e-8, 1e9)})
     messages = status_messages(session.model)
@@ -398,9 +388,9 @@ def test_the_demo_states_typical_input_uncertainties_and_says_so(qapp, dialogs, 
     session.model.shutdown()
 
 
-def test_the_analysis_is_refused_while_a_bound_cannot_be_used(qapp, dialogs, watchful_sensitivity):
+def test_the_analysis_is_refused_while_a_bound_cannot_be_used(qapp, dialogs, watchful_sensitivity, make_session):
     """The fit refuses such a bound; the analysis refuses it too rather than searching the default there."""
-    session = _session(dialogs)
+    session = _session(make_session)
     session.model.binding.edit_bound('Ka_guest', 0, 'abc')
     session.model.binding_edited()
 
@@ -413,8 +403,10 @@ def test_the_analysis_is_refused_while_a_bound_cannot_be_used(qapp, dialogs, wat
     )
 
 
-def test_a_fit_and_an_analysis_never_run_at_the_same_time(qapp, dialogs, watchful_fit, watchful_sensitivity):
-    session = _session(dialogs)
+def test_a_fit_and_an_analysis_never_run_at_the_same_time(
+    qapp, dialogs, watchful_fit, watchful_sensitivity, make_session
+):
+    session = _session(make_session)
     session.run_sensitivity()
     _wait_until(qapp, session.model._sensitivity_worker.isRunning)
 
@@ -435,16 +427,16 @@ def test_a_fit_and_an_analysis_never_run_at_the_same_time(qapp, dialogs, watchfu
     session.model.shutdown()
 
 
-def test_a_finished_fit_leaves_neither_its_worker_nor_its_profile_worker_behind(qapp, dialogs):
+def test_a_finished_fit_leaves_neither_its_worker_nor_its_profile_worker_behind(qapp, dialogs, make_session):
     """The fit and the Ka profile it starts are deleted once they end, not kept until the tab closes."""
-    session = _session(dialogs)
+    session = _session(make_session)
 
     session.run_fit()
     fit_worker = session.model._fit_worker
     _wait_until(qapp, lambda: session.model._profile_worker is not None)
     profile_worker = session.model._profile_worker
     _wait_until(qapp, lambda: session.model.profile is not None)
-    _settle(qapp)
+    settle(qapp)
 
     assert dialogs == []
     assert not session.model.fit_running()
@@ -454,7 +446,7 @@ def test_a_finished_fit_leaves_neither_its_worker_nor_its_profile_worker_behind(
             worker.isRunning()  # its object is gone: nothing is kept for the session's lifetime
 
 
-def test_a_second_fit_does_not_leave_the_first_fits_profile_running(qapp, dialogs, monkeypatch):
+def test_a_second_fit_does_not_leave_the_first_fits_profile_running(qapp, dialogs, monkeypatch, make_session):
     """A profile left behind is a running thread nothing can reach, and the tab closing destroys it."""
     from gui import workers
 
@@ -466,7 +458,7 @@ def test_a_second_fit_does_not_leave_the_first_fits_profile_running(qapp, dialog
             time.sleep(0.005)
 
     monkeypatch.setattr(workers.ProfileWorker, 'run', watch)
-    session = _session(dialogs)
+    session = _session(make_session)
 
     session.run_fit()
     _wait_until(qapp, lambda: len(started) == 1)
@@ -477,14 +469,16 @@ def test_a_second_fit_does_not_leave_the_first_fits_profile_running(qapp, dialog
     assert first.cancelled and not first.isRunning()  # stopped when the fit it described was replaced
     assert session.model._profile_worker is started[1]
     session.model.shutdown()
-    _settle(qapp)
+    settle(qapp)
 
     assert dialogs == []
     with pytest.raises(RuntimeError):
         first.isRunning()  # its object is gone, so closing the tab cannot destroy a running thread
 
 
-def test_loading_other_data_discards_the_ka_profile_still_computed_for_the_old_fit(qapp, dialogs, monkeypatch):
+def test_loading_other_data_discards_the_ka_profile_still_computed_for_the_old_fit(
+    qapp, dialogs, monkeypatch, make_session
+):
     """A profile of the replaced data never becomes the session's profile, and Ka confidence draws nothing of it."""
     from gui import workers
 
@@ -496,13 +490,13 @@ def test_loading_other_data_discards_the_ka_profile_still_computed_for_the_old_f
             time.sleep(0.005)
 
     monkeypatch.setattr(workers.ProfileWorker, 'run', watch)
-    session = _session(dialogs)
+    session = _session(make_session)
 
     session.run_fit()
     _wait_until(qapp, lambda: len(started) == 1)
     pending = started[0]
     session.model.load_files([str(_IDA_DATA)])
-    _settle(qapp)
+    settle(qapp)
 
     assert dialogs == []
     assert pending.cancelled and not session.model.profile_running()
@@ -510,7 +504,7 @@ def test_loading_other_data_discards_the_ka_profile_still_computed_for_the_old_f
     assert not session._confidence.has_plot()
 
 
-def test_a_fit_that_fails_leaves_no_worker_behind(qapp, dialogs, monkeypatch):
+def test_a_fit_that_fails_leaves_no_worker_behind(qapp, dialogs, monkeypatch, make_session):
     """A failed fit drops its worker like a finished one: they would otherwise pile up for the tab's lifetime."""
     from gui import workers
 
@@ -518,21 +512,21 @@ def test_a_fit_that_fails_leaves_no_worker_behind(qapp, dialogs, monkeypatch):
         raise RuntimeError('synthetic fit failure')
 
     monkeypatch.setattr(workers, 'fit_measurement_set', boom)
-    session = _session(dialogs)
+    session = _session(make_session)
 
     session.run_fit()
     worker = session.model._fit_worker
     _wait_until(qapp, lambda: not session.model.fit_running())
-    _settle(qapp)
+    settle(qapp)
 
     assert dialogs[-1][1] == 'Fit Error'
     with pytest.raises(RuntimeError):
         worker.isRunning()
 
 
-def test_a_second_analysis_is_refused_while_one_is_running(qapp, dialogs, watchful_sensitivity):
+def test_a_second_analysis_is_refused_while_one_is_running(qapp, dialogs, watchful_sensitivity, make_session):
     """The session enforces one analysis at a time itself; a second would orphan the first with its worker pool."""
-    session = _session(dialogs)
+    session = _session(make_session)
     session.run_sensitivity()
     _wait_until(qapp, session.model._sensitivity_worker.isRunning)
     first = session.model._sensitivity_worker
@@ -545,7 +539,7 @@ def test_a_second_analysis_is_refused_while_one_is_running(qapp, dialogs, watchf
     session.model.shutdown()
 
 
-def test_the_analysis_is_told_what_the_panel_calls_each_input(qapp, monkeypatch, dialogs):
+def test_the_analysis_is_told_what_the_panel_calls_each_input(qapp, monkeypatch, dialogs, make_session):
     """So a problem the analysis reports names an input the way the sidebar does."""
     from gui import workers
 
@@ -557,7 +551,7 @@ def test_the_analysis_is_told_what_the_panel_calls_each_input(qapp, monkeypatch,
         return run(*args, **kwargs)
 
     monkeypatch.setattr(workers, 'run_sensitivity', record)
-    session = _session(dialogs)
+    session = _session(make_session)
 
     session.run_sensitivity()
     _wait_until(qapp, lambda: session.model.sensitivity_result is not None)
@@ -566,9 +560,9 @@ def test_the_analysis_is_told_what_the_panel_calls_each_input(qapp, monkeypatch,
     assert seen[0], 'the panel names every input it offers'
 
 
-def test_the_fit_is_given_the_uncertainties_stated_in_the_panel(qapp, dialogs, watchful_fit):
+def test_the_fit_is_given_the_uncertainties_stated_in_the_panel(qapp, dialogs, watchful_fit, make_session):
     """The interval the fit reports covers these, so the fit has to be told exactly what the panel holds."""
-    session = _session(dialogs)
+    session = _session(make_session)
     session.model.uncertainty.set_spec('d0', InputSpec.interval_pct(-6.0, 6.0))
     session.model.uncertainty_edited()
     session.run_fit()
@@ -583,9 +577,9 @@ def test_the_fit_is_given_the_uncertainties_stated_in_the_panel(qapp, dialogs, w
     assert dialogs == []
 
 
-def test_the_fit_is_refused_while_an_uncertainty_cannot_be_used_as_set(qapp, dialogs, watchful_fit):
+def test_the_fit_is_refused_while_an_uncertainty_cannot_be_used_as_set(qapp, dialogs, watchful_fit, make_session):
     """A range down to zero leaves the model nothing to fit: the fit says so and starts nothing."""
-    session = _session(dialogs)
+    session = _session(make_session)
     _state_an_uncertainty(session, InputSpec.interval_pct(-100.0, 5.0))
 
     session.run_fit()
@@ -597,7 +591,7 @@ def test_the_fit_is_refused_while_an_uncertainty_cannot_be_used_as_set(qapp, dia
     assert '[Host]₀' in dialogs[-1][2]
 
 
-def test_a_session_that_states_nothing_fits_exactly_as_the_core_does(qapp, dialogs):
+def test_a_session_that_states_nothing_fits_exactly_as_the_core_does(qapp, dialogs, make_session):
     """With no titrant stock and no shared source, the session must ask the engine exactly what it asked before.
 
     The run goes through the session: its panels, its worker and the data as
@@ -608,9 +602,8 @@ def test_a_session_that_states_nothing_fits_exactly_as_the_core_does(qapp, dialo
 
     from core.assays.ida import IDAAssay
     from core.pipeline.fit_pipeline import fit_measurement_set
-    from gui.fitting_session import FittingSession
 
-    session = FittingSession()
+    session = make_session()
     state_binding(session, assay_type=AssayType.IDA, per_replica=False)
     session.model.load_files([str(_IDA_DATA)])
     ms = session.model.measurement_set
@@ -631,9 +624,9 @@ def test_a_session_that_states_nothing_fits_exactly_as_the_core_does(qapp, dialo
     assert dialogs == []
 
 
-def test_the_fit_is_refused_until_the_titrant_stock_is_entered(qapp, dialogs, watchful_fit):
+def test_the_fit_is_refused_until_the_titrant_stock_is_entered(qapp, dialogs, watchful_fit, make_session):
     """Choosing dilution without a stock says nothing about how much each addition dilutes."""
-    session = _session(dialogs)
+    session = _session(make_session)
     state_dilution(session, 0.0)
 
     session.run_fit()
@@ -644,9 +637,9 @@ def test_the_fit_is_refused_until_the_titrant_stock_is_entered(qapp, dialogs, wa
     assert 'Enter the titrant stock concentration, or choose “Stay constant”.' in dialogs[-1][2]
 
 
-def test_the_analysis_is_refused_while_a_shared_source_applies_to_one_input(qapp, dialogs):
+def test_the_analysis_is_refused_while_a_shared_source_applies_to_one_input(qapp, dialogs, make_session):
     """A source one input has alone is that input's own uncertainty, and the message says where to put it."""
-    session = _session(dialogs)
+    session = _session(make_session)
     _state_shared_source(session, SharedSource('Host stock', 4.0, ('h0',)))
 
     session.run_sensitivity()
@@ -657,9 +650,9 @@ def test_the_analysis_is_refused_while_a_shared_source_applies_to_one_input(qapp
     assert 'tick a second input' in dialogs[-1][2]
 
 
-def test_the_fit_is_given_the_dilution_and_the_sources_the_panels_state(qapp, dialogs, watchful_fit):
+def test_the_fit_is_given_the_dilution_and_the_sources_the_panels_state(qapp, dialogs, watchful_fit, make_session):
     """Both reach the engine as stated: the stock is part of the assay, the shared source part of the model."""
-    session = _session(dialogs)
+    session = _session(make_session)
     state_dilution(session, 1e-3, contains=('d0',))
     _state_shared_source(session, SharedSource('Host and dye stock', 4.0, ('h0', 'd0')))
 
@@ -676,7 +669,7 @@ def test_the_fit_is_given_the_dilution_and_the_sources_the_panels_state(qapp, di
     assert dialogs == []
 
 
-def test_the_analysis_varies_the_inputs_the_shared_panel_states(qapp, monkeypatch, dialogs):
+def test_the_analysis_varies_the_inputs_the_shared_panel_states(qapp, monkeypatch, dialogs, make_session):
     """One panel states the uncertainties; the analysis draws from those, not from a set of its own."""
     from gui import workers
 
@@ -688,7 +681,7 @@ def test_the_analysis_varies_the_inputs_the_shared_panel_states(qapp, monkeypatc
         return run(ms, assay_cls, conditions, fit_config, sens_config, **kwargs)
 
     monkeypatch.setattr(workers, 'run_sensitivity', record)
-    session = _session(dialogs)
+    session = _session(make_session)
     session.model.uncertainty.set_spec('Ka_dye', InputSpec.sigma_pct(2.0))
     session.model.uncertainty_edited()
     session.run_sensitivity()
@@ -714,9 +707,11 @@ def _start(qapp, session, run: str) -> None:
 
 
 @pytest.mark.parametrize('run', ['fit', 'sensitivity'])
-def test_the_uncertainty_rows_are_locked_while_a_run_reads_them(qapp, dialogs, watchful_fit, watchful_sensitivity, run):
+def test_the_uncertainty_rows_are_locked_while_a_run_reads_them(
+    qapp, dialogs, watchful_fit, watchful_sensitivity, run, make_session
+):
     """A run is reported against the uncertainties it was given, so they cannot be edited under it."""
-    session = _session(dialogs)
+    session = _session(make_session)
     view = session._uncertainty
     controls = [*view._rows['h0'].controls(), view.add_source, view.mode]
     assert all(control.isEnabled() for control in controls)
@@ -731,9 +726,11 @@ def test_the_uncertainty_rows_are_locked_while_a_run_reads_them(qapp, dialogs, w
 
 
 @pytest.mark.parametrize('run', ['fit', 'sensitivity'])
-def test_the_binding_model_is_locked_while_a_run_reads_it(qapp, dialogs, watchful_fit, watchful_sensitivity, run):
+def test_the_binding_model_is_locked_while_a_run_reads_it(
+    qapp, dialogs, watchful_fit, watchful_sensitivity, run, make_session
+):
     """A run is reported against the binding model it was given, so no control of it can be changed under it."""
-    session = _session(dialogs)
+    session = _session(make_session)
     state_dilution(session, 1e-3)
     view = session._binding
     controls = [view.category, view.assay, view.dilution, view.stock, view.stock_unit, view.reset, view.dye_alone]
@@ -751,9 +748,11 @@ def test_the_binding_model_is_locked_while_a_run_reads_it(qapp, dialogs, watchfu
     assert all(control.isEnabled() for control in controls)
 
 
-def test_a_condition_that_is_not_a_number_refuses_the_fit_under_binding_model(qapp, dialogs, watchful_fit):
+def test_a_condition_that_is_not_a_number_refuses_the_fit_under_binding_model(
+    qapp, dialogs, watchful_fit, make_session
+):
     """No fit starts on a condition that cannot be read; the refusal names it and the view it is entered in."""
-    session = _session(dialogs)
+    session = _session(make_session)
     session.model.binding.edit('h0', 'abc')
     session.model.binding_edited()
 
@@ -764,9 +763,9 @@ def test_a_condition_that_is_not_a_number_refuses_the_fit_under_binding_model(qa
     assert '[Host]₀: “abc” is not a number. Enter a number, such as 2.5.' in dialogs[-1][2]
 
 
-def test_the_analysis_is_refused_while_every_input_is_fixed(qapp, dialogs):
+def test_the_analysis_is_refused_while_every_input_is_fixed(qapp, dialogs, make_session):
     """With nothing to vary there is no spread to split, and the message says where to state one."""
-    session = _session(dialogs)
+    session = _session(make_session)
     session.model.uncertainty.set_spec('h0', None)
     session.model.uncertainty_edited()
     session.run_sensitivity()
@@ -776,16 +775,16 @@ def test_the_analysis_is_refused_while_every_input_is_fixed(qapp, dialogs):
     assert 'Every input is set to fixed under Input uncertainty' in dialogs[-1][2]
 
 
-def test_a_finished_analysis_leaves_no_worker_behind(qapp, monkeypatch, dialogs):
+def test_a_finished_analysis_leaves_no_worker_behind(qapp, monkeypatch, dialogs, make_session):
     from gui import workers
 
     monkeypatch.setattr(workers, 'run_sensitivity', _fake_run(3))
-    session = _session(dialogs)
+    session = _session(make_session)
 
     session.run_sensitivity()
     worker = session.model._sensitivity_worker
     _wait_until(qapp, lambda: session.model.sensitivity_result is not None)
-    _settle(qapp)
+    settle(qapp)
 
     assert not session.model.sensitivity_running()
     with pytest.raises(RuntimeError):
@@ -806,14 +805,14 @@ def _deliver_sensitivity(session):
     return run
 
 
-def test_the_save_plot_dialog_offers_only_what_the_view_can_write(qapp, monkeypatch, dialogs):
+def test_the_save_plot_dialog_offers_only_what_the_view_can_write(qapp, monkeypatch, dialogs, make_session):
     """A view whose figure is painted as one picture offers PNG alone; the titration plot still offers a drawing.
 
     Offering SVG where the view cannot write it sends the user to a message box
     instead of a file.
     """
     asked: list[tuple[str, str]] = []
-    session = _session(dialogs)
+    session = _session(make_session)
     _deliver_sensitivity(session)
     monkeypatch.setattr(type(session._confidence), 'has_plot', lambda self: True)
     monkeypatch.setattr(
@@ -833,10 +832,8 @@ def test_the_save_plot_dialog_offers_only_what_the_view_can_write(qapp, monkeypa
     assert dialogs == []
 
 
-def test_save_plot_says_what_the_view_has_to_save(qapp, dialogs):
-    from gui.fitting_session import FittingSession
-
-    session = FittingSession()
+def test_save_plot_says_what_the_view_has_to_save(qapp, dialogs, make_session):
+    session = make_session()
 
     assert session.plot_export_note('Ka confidence') == (
         'There is no Ka confidence plot to save yet. Run a fit and wait for its profile, then save it.'
@@ -851,12 +848,11 @@ def test_save_plot_says_what_the_view_has_to_save(qapp, dialogs):
     assert dialogs[-1][1] == 'Save Plot'
 
 
-def test_save_plot_follows_the_ka_confidence_plot_not_the_held_fit(qapp, dialogs):
+def test_save_plot_follows_the_ka_confidence_plot_not_the_held_fit(qapp, dialogs, make_session):
     """An imported fit carries no Ka profile, and Save Plot must not offer a page without its curves."""
-    from gui.fitting_session import FittingSession
     from gui.session import build_artefacts
 
-    session = FittingSession()
+    session = make_session()
     session.model.show_imported([_sobol_result().baseline_fit], 'results.json')
 
     assert not session._confidence.has_plot()
@@ -867,9 +863,11 @@ def test_save_plot_follows_the_ka_confidence_plot_not_the_held_fit(qapp, dialogs
     assert not artefact.available
 
 
-def test_the_refusal_names_one_number_where_the_stock_reads_as_the_highest_point(qapp, dialogs, watchful_fit):
+def test_the_refusal_names_one_number_where_the_stock_reads_as_the_highest_point(
+    qapp, dialogs, watchful_fit, make_session
+):
     """A stock equal to the highest point would otherwise read as having to be more concentrated than itself."""
-    session = _session(dialogs)
+    session = _session(make_session)
     highest = float(session.model.measurement_set.concentrations.max())
     state_dilution(session, highest)
 
@@ -894,3 +892,52 @@ def test_the_status_bar_says_a_constant_on_an_end_of_its_search_box_is_not_limit
     assert _open_note(at_floor) == 'Kₐ guest not limited below by the data'
     # A fit with no diagnostics has no verdict to report.
     assert _verdict_note(fitted) == ''
+
+
+def test_a_closed_session_and_an_appearance_switch_leave_no_widget_behind(qapp, dialogs, make_window, demo):
+    """A closed session and the widgets a theme change drops are freed, with nothing left over."""
+    import weakref
+    from collections import Counter
+
+    from PyQt6.QtWidgets import QApplication
+
+    from gui.design.appearance import appearance
+    from gui.fitting_session import VIEWS
+    from gui.session_model import Change
+
+    fit, profile = demo
+    window = make_window()
+    window.show()
+    mode = appearance().mode
+    closed: list[weakref.ref] = []
+
+    def census() -> Counter:
+        return Counter(type(widget).__name__ for widget in QApplication.allWidgets())
+
+    def cycle() -> None:
+        session = window._new_session()
+        session.set_up_demo_ida()
+        model = session.model
+        model.show_imported([fit], 'demo.json')
+        model._profiled_fit, model._profile = fit, profile
+        model.changed.emit(Change.PROFILE)
+        for view in VIEWS:
+            window.show_view(view)
+        window._close_current()
+        closed.append(weakref.ref(session))
+        del session, model
+        appearance().set_mode('dark')
+        appearance().set_mode('light')
+        settle(qapp)
+
+    try:
+        appearance().set_mode('light')
+        cycle()  # what Qt, pyqtgraph and the icon cache make once
+        baseline = census()
+        cycle()
+        cycle()
+        assert census() == baseline
+        assert all(ref() is None for ref in closed)
+        assert dialogs == []
+    finally:
+        appearance().set_mode(mode)
