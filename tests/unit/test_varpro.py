@@ -43,7 +43,9 @@ least-squares solve. These tests pin what makes the engine trustworthy:
   p-value to the F tail of the ratio divided by it.
 """
 
+import json
 from collections.abc import Callable
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -53,6 +55,7 @@ from scipy.stats import f as f_dist
 from core.assays import ASSAY_CLASSES
 from core.assays.base import TITRANT
 from core.assays.dye_alone import DyeAloneAssay
+from core.assays.gda import GDAAssay
 from core.assays.ida import IDAAssay
 from core.assays.registry import ASSAY_REGISTRY, AssayType, ParamKind
 from core.models.equilibrium import gda_species, h2g_signal, h2g_species, hg2_signal, hg2_species, ida_signal
@@ -353,19 +356,22 @@ def test_a_one_ka_fit_finds_a_basin_whose_grid_node_is_not_the_lowest():
     """A weighted one-Ka titration (GDA, 1:1000 dye to guest, proportional noise, the weights its four replicates
     give) whose objective has three basins on the search grid: the lowest node lies at 10^3.75, but the minimum,
     3.6 % lower, lies in a narrow basin near 10^7.9 whose own node reads higher. An independent 400-per-decade scan
-    refined by bounded Brent puts the minimum there."""
+    refined by bounded Brent puts the minimum there. The titration's bound dye is thousands of times as bright as the
+    free one, far past real dyes; it is stored as measured because the search, not the draw, is what it tests."""
     from core.pipeline.noise import noise_law
-    from validation.checks import CHECKS
-    from validation.generate import dataset
 
-    (case,) = (case for case in CHECKS['reference-agreement'].cases if case.id == 'GDA,K=1000,n=12,noise=0.02,prop,m=4')
-    data = dataset(case, 64)
-    mean = data.signals.mean(axis=0)
+    stored = json.loads(
+        (Path(__file__).resolve().parents[1] / 'fixtures' / 'narrow_basin' / 'gda_weighted.json').read_text()
+    )
+    conditions = {k: Q_(v, '1/M' if k == 'Ka_dye' else 'M') for k, v in stored['conditions'].items()}
+    signals = np.array(stored['signals'])
+    mean = signals.mean(axis=0)
+    assay = GDAAssay(x_data=Q_(np.array(stored['titrant']), 'M'), y_data=Q_(mean, 'au'), **conditions)
     projection = Projection(
-        data.assay,
-        data.assay.get_default_bounds(),
+        assay,
+        assay.get_default_bounds(),
         signals=mean[np.newaxis, :],
-        point_weights=noise_law(data.signals).weights(mean),
+        point_weights=noise_law(signals).weights(mean),
     )
     fit = projection.fit()
     best, s_min, _ = _independent_one_ka(projection, per_decade=400)
@@ -1217,7 +1223,7 @@ def _independent_one_ka(projection: Projection, per_decade: int = 40) -> tuple[f
     return float(best), s_min, verdict
 
 
-@pytest.mark.parametrize(('case', 'seed'), [('DBA_DtoH,K=0.1,n=8,noise=0.01', 32), ('GDA,K=0.1,n=8,noise=0.01', 150)])
+@pytest.mark.parametrize(('case', 'seed'), [('DBA_DtoH,K=0.1,n=8,noise=0.01', 4), ('GDA,K=10,n=8,noise=0.01', 3)])
 def test_a_one_ka_interval_is_one_range_where_the_fit_pins_a_signal_parameter_past_its_edge(case, seed):
     """Past the upper edge the fit puts a signal parameter on its bound. A model with one binding constant counts
     nothing for it, so the test accepts no stretch out there: an independent plain F test, read every

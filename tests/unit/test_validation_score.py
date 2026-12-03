@@ -252,9 +252,15 @@ def test_a_scenario_of_an_older_grid_stores_the_fields_its_rows_already_hold():
 
 
 def test_declaring_the_stock_is_what_puts_the_estimate_on_the_truth():
-    """The dilution-ignored rows are only worth reading if the declared fit is the one that recovers Ka."""
-    declared = score(NEW_SCENARIOS['declared'], 0)
-    ignored = score(NEW_SCENARIOS['ignored'], 0)
+    """The dilution-ignored rows are only worth reading if the declared fit is the one that recovers Ka.
+
+    This draw dilutes the host by 15 % at its last point and its bound dye is 33
+    times the free one, so the bias of ignoring the stock stands well clear of
+    the noise; where the two dye forms are nearly as bright, the noise alone
+    moves Ka by as much.
+    """
+    declared = score(NEW_SCENARIOS['declared'], 11)
+    ignored = score(NEW_SCENARIOS['ignored'], 11)
     assert abs(declared['err']['Ka_dye']) < 0.05
     assert abs(ignored['err']['Ka_dye']) > 5 * abs(declared['err']['Ka_dye'])
 

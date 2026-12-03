@@ -16,8 +16,8 @@ and its entry errors are one draw scaled by the multiple.
 
 The draws are those of the studies these checks come from: the fixed
 concentration spans 0.3 µM to 100 µM, the titrant reaches 1.5 to 20 times it,
-and the two signal states differ by two to ten orders of magnitude either way,
-so a scenario stands for a wide family of titrations rather than one curve.
+and the bound dye is two to a hundred times brighter or dimmer than the free
+one, so a scenario stands for a wide family of titrations rather than one curve.
 """
 
 from __future__ import annotations
@@ -45,6 +45,15 @@ CONDITION_UNITS = {'Ka_dye': '1/M'}
 #: where the binding model still has a solution. An input stated to 10 % and
 #: entered three times as wrongly reaches it at three standard deviations.
 LOWEST_ENTRY_ERROR = -0.9
+
+#: Range of log10 of the bound-to-free brightness ratio of the dye, drawn
+#: uniformly and given either sign: a bound dye two to a hundred times brighter
+#: or dimmer than the free one, the span of fluorescent indicator dyes, so both
+#: dye forms contribute to the signal. The bundled examples lie inside it: the
+#: host-to-dye titration fits a bound dye 12 times the free one, the IDA signal
+#: falls tenfold as the dye is displaced, and the GDA's bound TNS is about 110
+#: times its dye-alone brightness.
+LOG_CONTRAST = (np.log10(2.0), 2.0)
 
 #: The signal offset a truth that carries one gets, as a fraction of the
 #: offset-free signal's range.
@@ -166,7 +175,7 @@ def _truth(
         if scenario.titrant_span is None
         else scenario.titrant_span
     )
-    contrast = 10 ** rng.uniform(0.3, 1.0) * (1 if rng.integers(2) else -1)
+    contrast = rng.uniform(*LOG_CONTRAST) * (1 if rng.integers(2) else -1)
     free = 10 ** rng.uniform(6, 8)
     bound = free * 10**contrast
     x = np.linspace(span * conc / scenario.n_points, span * conc, scenario.n_points)
