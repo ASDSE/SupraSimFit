@@ -771,8 +771,11 @@ class Projection:
         the clipped coefficients.
 
         A design the equilibrium model could not fill in is not a model signal
-        at all, so it fits nothing: its SSR is infinite and its coefficients
-        stay at their lower bounds.
+        at all, so it fits nothing: its SSR is infinite and each coefficient
+        is the value of its bounds nearest zero, a finite number even where a
+        bound is infinite. So is a row whose fit builds the curve from a
+        species term more than 1e8 times the signal's variation, a fit the
+        design does not resolve (see the comment in the body).
 
         Returns
         -------
@@ -782,7 +785,7 @@ class Projection:
         """
         y = self.signals
         lb, ub = self._lb, self._ub
-        coef = np.tile(lb, (y.shape[0], 1))
+        coef = np.tile(np.clip(0.0, lb, ub), (y.shape[0], 1))
         if not np.isfinite(design).all():
             return np.full(y.shape[0], np.inf), coef
         pinned = lb == ub
@@ -791,10 +794,54 @@ class Projection:
         if free.shape[1] == 0:
             return np.sum(target**2, axis=1), coef
         scaled = free / scale
+        # A direction of the scaled columns below their own rounding (``max(m,
+        # n) eps`` of the largest singular value) is a mass balance such as
+        # [D] + [HD] = d0 holding to rounding. With an infinite bound the best
+        # coefficients run along it without end, and BVLS, which divides by
+        # every singular value, follows it to 1e24; the solve is therefore made
+        # on the other directions. Its objective is flat along each dropped
+        # one, so the coefficients are then moved along it to the point of
+        # least norm the bounds allow, which changes no residual the arithmetic
+        # resolves. Each row is projected on its own, so a row's solve is the
+        # same arithmetic however many rows there are.
+        basis, singular, directions = np.linalg.svd(scaled, full_matrices=False)
+        kept = singular > singular[0] * max(scaled.shape) * np.finfo(float).eps
+        reduced = not kept.all() and kept.any()
+        bounds = (lb[~pinned] * scale, ub[~pinned] * scale)
+        species = np.array([name is not None for name in self._species_of])[~pinned]
         ssr = np.empty(y.shape[0])
         for i, row in enumerate(target):
-            sol = lsq_linear(scaled, row, bounds=(lb[~pinned] * scale, ub[~pinned] * scale), method='bvls')
-            coef[i, ~pinned] = np.clip(sol.x / scale, lb[~pinned], ub[~pinned])
+            variation = np.sqrt(self.ss_tot[i])
+            # BVLS stops once no coefficient's gradient, the residual's projection on its unit column, exceeds tol.
+            # Along a direction the design resolves (singular value at least _RANK_RTOL) a stop there leaves the SSR
+            # above the minimum by at most (tol / _RANK_RTOL)², which this tol holds to the resolution of R². It is a
+            # share of the signal's variation, so the same for the signal shifted or scaled; where rounding keeps the
+            # gradient above it, BVLS ends after its own count of iterations at the vertex it has reached.
+            tol = np.sqrt(_R2_RESOLUTION) * _RANK_RTOL * variation
+            if reduced:
+                x = lsq_linear(singular[kept, None] * directions[kept], basis[:, kept].T @ row,
+                               bounds=bounds, method='bvls', tol=tol).x  # fmt: skip
+                for v in directions[~kept]:
+                    with np.errstate(divide='ignore', invalid='ignore'):
+                        to_low, to_high = (x - bounds[0]) / v, (x - bounds[1]) / v
+                    low = np.where(v > 0, to_high, np.where(v < 0, to_low, -np.inf)).max()
+                    high = np.where(v > 0, to_low, np.where(v < 0, to_high, np.inf)).min()
+                    x = x - np.clip(x @ v, low, high) * v
+            else:
+                x = lsq_linear(scaled, row, bounds=bounds, method='bvls', tol=tol).x
+            # The design is read at ``_RANK_RTOL``. In the norm-scaled variables a
+            # coefficient is the size of the term it adds to the curve; a fit
+            # that needs a species term more than 1 / _RANK_RTOL times the
+            # signal's variation builds the curve by cancelling terms of that
+            # size, and resolves nothing finer than their 1e-8 — in IDA and DBA
+            # host-to-dye, the weak-binding tail, where a contrast growing as
+            # 1/Ka is made of a free-dye term the offset cancels. The row has no
+            # fit the design resolves at these binding constants. Both sides
+            # scale with the signal and neither moves with a shift of it.
+            if (np.abs(x[species]) > variation / _RANK_RTOL).any():
+                ssr[i] = np.inf
+                continue
+            coef[i, ~pinned] = np.clip(x / scale, lb[~pinned], ub[~pinned])
             ssr[i] = np.sum((free @ coef[i, ~pinned] - row) ** 2)
         return ssr, coef
 

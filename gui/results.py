@@ -69,7 +69,6 @@ from gui.plotting.labels import (
     fmt_unit_pretty,
     fmt_value,
     not_run_reason,
-    offset_note,
     one_step_sentence,
     own_estimates,
     shift_order,
@@ -1196,10 +1195,9 @@ def parameter_rows(fit: FitResult) -> tuple[list[list[str]], list[str], str]:
 
 def parameter_notes(fit: FitResult) -> list[str]:
     """What Parameters says under its table besides the footnote: a file that records no interval of its binding
-    constants and how to get one, a signal parameter the fit ended on an entered bound, and a signal offset held
-    at zero under a curve that misses the data."""
+    constants and how to get one, and a signal parameter the fit ended on an entered bound."""
     legacy = LEGACY_NOTE if fit.intervals is None and any(s.is_log for s in summarize_parameters(fit)) else ''
-    return [text for text in (legacy, fmt_bound_note(parameters_on_bound(fit)), offset_note(fit)) if text]
+    return [text for text in (legacy, fmt_bound_note(parameters_on_bound(fit))) if text]
 
 
 @dataclass(frozen=True)

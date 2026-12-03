@@ -116,11 +116,10 @@ is physically identifiable in that case.</p>
 <ul>
   <li>Use the dye-alone calibration intercept as a prior if available
       (<b>Bounds from dye alone…</b>).</li>
-  <li>By default I<sub>0</sub> cannot be negative and has no upper
-      limit (its upper field is empty). If your raw signal has been
-      background-subtracted and can legitimately go below zero, lower
-      the bound manually. Where the fit holds I<sub>0</sub> at zero and the
-      curve misses the data, the summary says so.</li>
+  <li>By default I<sub>0</sub> has no limit on either side (both fields
+      are empty): subtracting a blank or a reference, or normalising,
+      shifts the signal and can take the baseline below zero. Enter a
+      lower bound of 0 only for a raw signal that includes its blank.</li>
   <li>Bounds on a signal parameter are constraints of an exact solve:
       the value reported is the best one they allow, and equal bounds
       pin the parameter and take it out of the fit entirely.</li>

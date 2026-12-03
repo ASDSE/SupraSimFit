@@ -11,7 +11,7 @@ from core.pipeline.diagnostics import Conflict, FitDiagnostics, InputShift, Misf
 from core.pipeline.fit_pipeline import RESULT_FORMAT, ConditionalFit, FitConfig, FitResult, _config_to_dict
 from core.pipeline.inputs import TITRANT, AdditionError, ErrorModel, InputSpec, SharedSource, specs_to_dict
 from core.pipeline.noise import NoiseBasis, NoiseLaw
-from core.pipeline.reporting import offsets_held_at_zero, summarize_parameters
+from core.pipeline.reporting import parameters_on_bound, summarize_parameters
 from core.pipeline.varpro import LEVEL, KaInterval
 from core.units import Q_, Quantity
 
@@ -697,9 +697,8 @@ def test_a_signal_parameter_the_fit_ended_on_an_entered_bound_is_named_with_that
     ceiling = 0.5 * free.parameters['I_dye_bound']
     held = fit_assay(assay, FitConfig(custom_bounds={'I_dye_bound': (Q_(0, 'au/M'), ceiling)}))
 
-    # Nothing is on an entered bound in the free fit, and a parameter on zero — the physical limit, here the
-    # offset of a signal that has none — is not a finding.
-    assert any(v.magnitude == 0.0 for v in free.parameters.values())
+    # Nothing is on an entered bound in the free fit, and the default floor of zero under a coefficient, kept
+    # beside the entered ceiling, is not one the user entered.
     assert parameters_on_bound(free) == {}
     assert parameters_on_bound(held) == {'I_dye_bound': ceiling}
     assert held.r_squared < free.r_squared
@@ -829,23 +828,26 @@ class TestTheSecondStepAndTheMisfitReference:
         assert carried == {('Ka_HG2', False): 0.03, ('Ka_HG2', True): 0.03}
 
 
-class TestOffsetsHeldAtZero:
-    """Which signal offsets the fit left on a floor of zero, read from the bounds the fit was given."""
+class TestEnteredBounds:
+    """Which bounds count as entered: the ones that differ from the registry default on their side."""
 
-    def test_an_offset_on_the_registry_floor_of_zero_is_named(self):
-        # The sample GDA fit records no custom bounds, so its I0 floor is the registry's zero.
-        assert offsets_held_at_zero(_sample_fit_result()) == ['I0']
-
-    def test_an_offset_above_zero_or_a_floor_below_it_is_not(self):
-        lifted = _sample_fit_result(parameters={**_sample_fit_result().parameters, 'I0': Q_(3.0, 'au')})
-        below = _sample_fit_result(
-            fit_config=_config_to_dict(FitConfig(custom_bounds={'I0': (Q_(-500, 'au'), Q_(500, 'au'))}))
+    def test_a_floor_of_zero_entered_under_the_offset_is_named_where_the_offset_ends_on_it(self):
+        # The offset has no default floor, so a zero under it is the user's: the raw-signal choice.
+        floor = _sample_fit_result(
+            fit_config=_config_to_dict(FitConfig(custom_bounds={'I0': (Q_(0, 'au'), Q_(math.inf, 'au'))}))
         )
-        assert offsets_held_at_zero(lifted) == []
-        assert offsets_held_at_zero(below) == []
+        assert parameters_on_bound(floor) == {'I0': Q_(0.0, 'au')}
+
+    def test_the_default_floor_of_a_coefficient_kept_beside_an_entered_ceiling_is_not(self):
+        at_zero = {**_sample_fit_result().parameters, 'I_dye_free': Q_(0.0, 'au/M')}
+        ceiling = _sample_fit_result(
+            parameters=at_zero,
+            fit_config=_config_to_dict(FitConfig(custom_bounds={'I_dye_free': (Q_(0, 'au/M'), Q_(1e9, 'au/M'))})),
+        )
+        assert parameters_on_bound(ceiling) == {}
 
     def test_an_offset_pinned_at_zero_by_equal_bounds_is_held_there_on_purpose(self):
         pinned = _sample_fit_result(
             fit_config=_config_to_dict(FitConfig(custom_bounds={'I0': (Q_(0, 'au'), Q_(0, 'au'))}))
         )
-        assert offsets_held_at_zero(pinned) == []
+        assert parameters_on_bound(pinned) == {}

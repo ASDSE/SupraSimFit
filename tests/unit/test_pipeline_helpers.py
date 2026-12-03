@@ -435,9 +435,9 @@ class TestAFitWithNothingToWidenIsTheFitItWas:
         result = fit_assay(assay, FitConfig(custom_bounds=GDA_IDA_RECOVERY_BOUNDS))
 
         interval = result.intervals['Ka_guest']
-        assert result.parameters['Ka_guest'].magnitude == 1960965.2892053537
-        assert (interval.low, interval.high, interval.inflation) == (1711772.5002722654, 2251322.0507251946, 1.0)
-        assert result.rmse == 8.333778585159477
+        assert result.parameters['Ka_guest'].magnitude == 1960965.289205494
+        assert (interval.low, interval.high, interval.inflation) == (1711772.5002722724, 2251322.0507251946, 1.0)
+        assert result.rmse == 8.333778585159457
         assert result.diagnostics.misfit.p_value == 0.48129500000000003
         assert result.point_weights is None
 
@@ -451,14 +451,14 @@ class TestAFitWithNothingToWidenIsTheFitItWas:
 
         assert result.noise.estimated and result.noise.share == 0.0
         interval = result.intervals['Ka_guest']
-        assert result.parameters['Ka_guest'].magnitude == 1972634.0216546278
-        assert (interval.low, interval.high, interval.inflation) == (1902589.6815905347, 2045556.692844387, 1.0)
-        assert result.rmse == 2.2405649481255057
+        assert result.parameters['Ka_guest'].magnitude == 1972634.0216546317
+        assert (interval.low, interval.high, interval.inflation) == (1902589.6815905308, 2045556.692844387, 1.0)
+        assert result.rmse == 2.2405649481255163
         assert (result.diagnostics.misfit.p_value, result.diagnostics.misfit.reference) == (0.45, 'bootstrap')
         assert [own.parameters['Ka_guest'].magnitude for own in result.replica_fits] == [
-            1977679.586719383,
-            1999978.1772710413,
-            1940598.1125365798,
+            1977679.586719844,
+            1999978.177271753,
+            1940598.1125367943,
         ]
         assert result.point_weights is None
 

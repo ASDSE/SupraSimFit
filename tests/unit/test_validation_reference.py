@@ -27,7 +27,7 @@ from core.units import Q_
 from tests.conftest import HG2_TRUE, _make_hg2_data
 from validation.checks import CHECKS
 from validation.generate import dataset
-from validation.reference import AGREEMENT_DECADES, reference_intervals
+from validation.reference import AGREEMENT_DECADES, float_bounds, reference_intervals
 from validation.score import measurement_set
 
 _CASES = {case.id: case for case in CHECKS['reference-agreement'].cases}
@@ -184,12 +184,16 @@ def test_the_reference_edge_is_where_an_exhaustive_computation_puts_it(case_id, 
             measurement_set(data),
             ASSAY_CLASSES[AssayType[case.assay]],
             dict(data.conditions),
-            FitConfig(per_replica=False, errors=case.error_model),
+            FitConfig(
+                per_replica=False, errors=case.error_model, custom_bounds={'I0': (Q_(0.0, 'au'), Q_(np.inf, 'au'))}
+            ),
         )
         weights = result.point_weights
         inflation = {k: interval.inflation for k, interval in result.conditional.intervals.items()}
+    # The exhaustive computations held the offset at or above zero, the raw-signal choice, so the reference is too.
+    floor = {**float_bounds(data.assay), 'I0': (0.0, np.inf)}
     found = reference_intervals(
-        data.assay, signals, case.error_model, seed, case.id, weights=weights, inflation=inflation
+        data.assay, signals, case.error_model, seed, case.id, weights=weights, inflation=inflation, bounds=floor
     )[key]
     assert abs(np.log10(found[side]) - edge) <= AGREEMENT_DECADES
 

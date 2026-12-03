@@ -258,8 +258,7 @@ def test_txt_report_does_not_ask_for_more_data_where_the_model_has_no_solution(t
     )
     text = _prose(_txt(tmp_path, [_result(interval=unsolvable)]))
 
-    assert 'the binding model has no solution past this value' in text
-    assert 'More measurements cannot close this side.' in text
+    assert 'the binding model has no fit the app can resolve past this value' in text
     assert 'signal levels off' not in text
 
 
@@ -1128,35 +1127,16 @@ def test_txt_report_says_a_lack_of_fit_p_value_was_simulated_where_it_was(tmp_pa
     assert 'simulated' not in exact
 
 
-#: The misfit test rejecting the fit the report gives.
-_REJECTED = FitDiagnostics(
-    conditional_misfit=MisfitTest(kind='lack_of_fit', statistic=12.0, p_value=1e-6, dof=(7, 24)),
-    misfit=MisfitTest(kind='lack_of_fit', statistic=12.0, p_value=1e-6, dof=(7, 24)),
-    conflict=None,
-    verdict=Verdict.MODEL_INADEQUATE,
-)
-
-_OFFSET_NOTE = (
-    'The signal offset rests on its lower bound of 0. If the signals were blank-subtracted, allow a negative '
-    'offset under Binding model and fit again.'
-)
-
-
-def test_txt_report_suggests_a_negative_offset_only_where_the_offset_sits_on_zero_and_the_curve_misses(
-    tmp_path: Path,
-) -> None:
-    """Both conditions, and neither alone: an offset at zero under a curve that fits is where the data put it."""
+def test_txt_report_names_an_offset_held_on_a_floor_of_zero_the_user_entered(tmp_path: Path) -> None:
+    """The offset has no default floor, so a zero under it is entered; one a coefficient keeps by default is not."""
     on_zero = {**_PARAMS, 'I0': Q_(0.0, 'au')}
-    both = replace(_result(), parameters=on_zero, diagnostics=_REJECTED)
-    fits = replace(
-        both, diagnostics=replace(_REJECTED, conditional_misfit=None, misfit=None, verdict=Verdict.CONSISTENT)
+    entered = replace(
+        _result(), parameters=on_zero, fit_config={**_result().fit_config, 'custom_bounds': {'I0': [0.0, None, 'au']}}
     )
-    lifted = replace(_result(), diagnostics=_REJECTED)  # I0 at 1000
-    below = replace(both, fit_config={**both.fit_config, 'custom_bounds': {'I0': [-500.0, 500.0, 'au']}})
+    default = replace(_result(), parameters=on_zero)
 
-    assert _OFFSET_NOTE in _prose(_txt(tmp_path, [both]))
-    for result in (fits, lifted, below):
-        assert 'lower bound of 0' not in _prose(_txt(tmp_path, [result]))
+    assert 'I₀ at 0 a.u.' in _prose(_txt(tmp_path, [entered]))
+    assert 'I₀ at 0' not in _prose(_txt(tmp_path, [default]))
 
 
 def test_the_test_readings_wrap_to_the_report_s_margin_under_their_column(tmp_path: Path) -> None:
