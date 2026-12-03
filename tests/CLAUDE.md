@@ -72,16 +72,17 @@ If a proposed test doesn't serve one of these, question whether it's worth addin
   runs test and of the conflict statistic are drawn at a fixed seed, which makes
   each p-value a function of its arguments like any other computed number.
 - **Weights of one are no weights.** Where two or more replicates were measured,
-  a fit reads a noise law off their scatter (`core.pipeline.noise`) and hands
-  `Projection` one weight per titration point; where the law's share of
-  proportional noise is above zero the weights are read off the fitted curve of
-  a first fit and the fit is made once more, and every interval is widened by
-  the design effect of the shares the replicates allow (`core.pipeline.inflation`).
-  A single titration, and replicates whose law comes out constant (share exactly
-  0), get exactly `np.ones` and no refit: whitening multiplies by 1.0, so the fit
-  is that of an engine without weights *to the last bit*; with no error of the
-  additions stated as well, every design effect is exactly 1.0, so the intervals
-  are too, and so are the diagnostics of a single titration. Tests pin that by
+  a fit reads a noise law off their scatter at the curve of a first, unweighted
+  fit (`core.pipeline.noise`); where its 99 % share set excludes zero
+  (`NoiseLaw.weighted`) it hands `Projection` one weight per titration point,
+  read off that curve, and the fit is made once more. Every interval of
+  replicates is widened by the design effect of the shares they allow
+  (`core.pipeline.inflation`), weighted or not. A single titration, and
+  replicates whose share set reaches zero, get exactly `np.ones` and no refit:
+  whitening multiplies by 1.0, so the fit is that of an engine without weights
+  *to the last bit*; a single titration with no error of the additions stated
+  has every design effect exactly 1.0, so its intervals and diagnostics are
+  those of that engine too. Tests pin that by
   comparing the two projections' numbers exactly — `==`, not `approx` — and
   they are what a change that reorders the arithmetic of the unweighted path
   has to answer to. The lack-of-fit p-value of replicates whose law was
@@ -117,9 +118,9 @@ If a proposed test doesn't serve one of these, question whether it's worth addin
   (`Projection.fitted_parameters`) — and `m` is 1 for a model with one binding
   constant and, with two, 1 plus the signal parameters the best fit determines
   and the fit at that Ka holds on a bound (`Projection.pinned`), so it is 1
-  wherever none is. `κ ≥ 1` is the design effect of a noise law of positive share
-  and, on the reported interval, of a stated error of the additions; it is
-  exactly 1 without either. The second
+  wherever none is. `κ ≥ 1` is the design effect of a noise law read off
+  replicates and, on the reported interval, of a stated error of the additions;
+  it is exactly 1 without either. The second
   constant of a stepwise model has a lower edge only where the one-step model
   (that constant at exactly zero) is rejected at `SECOND_STEP_LEVEL`. Two
   reductions are worth pinning cheaply: with every input fixed the input-aware

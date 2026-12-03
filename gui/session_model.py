@@ -1791,7 +1791,7 @@ class SessionModel(QObject):
         if projectable(assay_type):
             parts.append('Profile likelihood, 95\u202f%')
         noise = None if fit is None else fit.noise
-        if noise is not None and noise.share > 0:
+        if noise is not None and noise.weighted:
             parts.append('Weighted by noise law')
         return parts
 

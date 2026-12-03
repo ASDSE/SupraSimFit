@@ -66,7 +66,7 @@ from core.pipeline.input_aware import (
     misfit_design,
 )
 from core.pipeline.inputs import TITRANT, AdditionError, ErrorModel, constraints
-from core.pipeline.noise import NoiseLaw, noise_law
+from core.pipeline.noise import MIN_REPLICATES, NoiseLaw, noise_law
 from core.pipeline.varpro import (
     _R2_RESOLUTION,
     LEVEL,
@@ -675,24 +675,23 @@ def fit_assay(
     against a reference that carries the stated error of the additions.
 
     How precisely each titration point was measured is read off the replicates
-    behind the fitted signal (:func:`~core.pipeline.noise.noise_law`) and
-    carried through every projection here as point weights, so the fit, its
-    profiles, both intervals and the lack-of-fit test count each point by the
-    precision the replicates show it to have. Where the law has a share of
-    proportional noise the weights are a function of the signal, and they are
-    read off the fitted curve rather than the measured means, by two-stage
-    generalised least squares with a mean-dependent variance (Carroll and
-    Ruppert 1988, *Transformation and Weighting in Regression*, ch. 2–3;
-    Davidian and Carroll 1987, JASA 82:1079): a first fit with the weights at
-    the means, then one refit with the weights at its curve, and no further
-    iteration. A mean pushed near zero by its own noise would otherwise get a
-    weight set by that same noise. The few replicates the share is read from
-    leave it uncertain, and each interval is widened to hold for every share
-    they allow (``NoiseLaw.share_set``). The law and the weights are recorded
-    on the result. One signal cannot show how the noise varies with the
-    signal, and neither can replicates whose share comes out zero: they are
-    fitted with weights of exactly one and no refit, and every number is then
-    that of a fit made without a law.
+    behind the fitted signal (:func:`~core.pipeline.noise.noise_law`), at the
+    fitted curve of a first fit with equal weights. Where the replicates
+    reject constant noise — the 99 % range of shares the law allows excludes
+    zero — the law is carried through every projection here as point
+    weights, so the fit, its profiles, both intervals and the lack-of-fit
+    test count each point by the precision the replicates show it to have:
+    two-stage generalised least squares with a mean-dependent variance
+    (Carroll and Ruppert 1988, *Transformation and Weighting in Regression*,
+    ch. 2–3; Davidian and Carroll 1987, JASA 82:1079), the weights read off
+    the first fit's curve and one refit with them, and no further iteration.
+    Otherwise every weight is exactly one and the first fit is the fit. The
+    few replicates the share is read from leave it uncertain, and each
+    interval is widened to hold for every share they allow
+    (``NoiseLaw.share_set``), weighted or not. The law and the weights are
+    recorded on the result. One signal cannot show how the noise varies with
+    the signal: it is fitted with weights of exactly one, no first fit and
+    no widening, and every number is then that of a fit made without a law.
 
     Parameters
     ----------
@@ -734,15 +733,14 @@ def fit_assay(
     """
     if config is None:
         config = FitConfig()
-    law = noise_law(replicate_signals)
     bounds = _resolve_bounds(assay, config.custom_bounds)
-    weights, curve = _point_weights(assay, bounds, law, should_cancel)
+    law, projection, fit, curve = _noise_and_weights(assay, bounds, replicate_signals, should_cancel)
     return _fit_weighted(
         assay,
         config,
-        bounds,
         law,
-        weights,
+        projection,
+        fit,
         curve,
         measurement_set_id=measurement_set_id,
         source_file=source_file,
@@ -754,9 +752,9 @@ def fit_assay(
 def _fit_weighted(
     assay: BaseAssay,
     config: FitConfig,
-    bounds: Dict[str, Tuple[Quantity, Quantity]],
     law: NoiseLaw,
-    weights: np.ndarray,
+    projection: Projection,
+    fit: ProjectedFit,
     curve: Optional[np.ndarray],
     *,
     measurement_set_id: Optional[str],
@@ -764,20 +762,19 @@ def _fit_weighted(
     should_cancel: Optional[Callable[[], bool]],
     replicate_signals: Optional[np.ndarray],
 ) -> FitResult:
-    """:func:`fit_assay` with the noise law of *replicate_signals*, the point weights and their curve in hand.
+    """:func:`fit_assay` with the noise law of *replicate_signals*, the projection of the fit and the fit in hand.
 
-    *weights* and *curve* are what :func:`_point_weights` returns for *assay*
-    within *bounds* under *law*.
+    *law*, *projection*, *fit* and *curve* are what :func:`_noise_and_weights`
+    returns for *assay*.
     """
     errors = config.errors
-    projection = Projection(assay, bounds, should_cancel=should_cancel, point_weights=weights)
-    fit = projection.fit()
+    weights = projection.point_weights
     params = projection.params(fit)
     rmse, r_squared, x_fit, y_fit = fit_view(assay, params)
     # The design effect of the law alone widens the conditional intervals; the
     # reported ones also carry the stated error of the additions.
     by_law = inflation(projection, fit, law=law, curve=curve)
-    found = {key: projection.interval(key, fit, inflation=by_law.get(key, 1.0)) for key in projection.ka_keys}
+    found = {key: _widened(projection.interval, key, fit, by_law) for key in projection.ka_keys}
     intervals = {key: ci for key, ci in found.items() if ci is not None}
     conditional = ConditionalFit(
         parameters=_wrap_params_as_quantities(params, assay),
@@ -806,7 +803,7 @@ def _fit_weighted(
         loading=errors.loading(assay.get_conditions()),
         should_cancel=should_cancel,
         conditional=intervals,
-        inflation=reported,
+        inflation={key: 1.0 if factor is None else factor for key, factor in reported.items()},
     )
     shifts = input_shifts(aware)
     if shifts:
@@ -815,7 +812,10 @@ def _fit_weighted(
     if shifts or errors.additions is not None:
         # The profiles carry the same interval objects as ``conditional`` where
         # nothing moved and nothing widened, so an unchanged interval stays the one object.
-        intervals = {key: profile.interval for key, profile in aware.profiles.items()}
+        intervals = {
+            key: profile.interval if reported.get(key, 1.0) is not None else _undefined(profile.interval)
+            for key, profile in aware.profiles.items()
+        }
     diagnostics = _diagnose(
         projection,
         fit,
@@ -851,28 +851,48 @@ def _fit_weighted(
     )
 
 
-def _point_weights(
+def _noise_and_weights(
     assay: BaseAssay,
     bounds: Dict[str, Tuple[Quantity, Quantity]],
-    law: NoiseLaw,
+    replicate_signals: Optional[np.ndarray],
     should_cancel: Optional[Callable[[], bool]],
-) -> Tuple[np.ndarray, Optional[np.ndarray]]:
-    """The weights a fit of *assay*'s signal runs with under *law*, and the curve they were read off.
+) -> Tuple[NoiseLaw, Projection, ProjectedFit, Optional[np.ndarray]]:
+    """The noise law of *replicate_signals*, and the projection and fit of *assay*'s signal under it, with its curve.
 
-    Where the law has a share of proportional noise, the weights at the
-    measured means steer a first fit, and the weights are read again off its
-    fitted curve: two-stage generalised least squares, one refit and no loop
-    (see :func:`fit_assay`). The curve is returned with them, since the design
-    effect of the law is measured at the same curve. Otherwise the weights are
-    the law's at the means — ``np.ones``, exactly, where it states no share —
-    and no curve was needed.
+    *assay*'s signal (the mean of the replicates) is fitted first with equal
+    weights. With two or more replicates the law is read at that fitted curve
+    (:func:`~core.pipeline.noise.noise_law`); where it weights the points
+    (:attr:`~core.pipeline.noise.NoiseLaw.weighted`) the weights are read off
+    the same curve and the signal is fitted once more with them — two-stage
+    generalised least squares, one refit and no loop (see :func:`fit_assay`).
+    Otherwise the first fit, made with weights of exactly one, is the fit.
+    The curve is returned beside them, since the design effect of the law is
+    measured at it; ``None`` for a single titration, which reads no law.
     """
-    weights = law.weights(assay.y_data.magnitude)
-    if not (law.estimated and law.share > 0.0):
-        return weights, None
-    first = Projection(assay, bounds, should_cancel=should_cancel, point_weights=weights)
-    curve = assay.forward_model(first.params(first.fit())).magnitude
-    return law.weights(curve), curve
+    projection = Projection(assay, bounds, should_cancel=should_cancel)
+    fit = projection.fit()
+    if replicate_signals is None or np.atleast_2d(replicate_signals).shape[0] < MIN_REPLICATES:
+        return noise_law(replicate_signals), projection, fit, None
+    curve = assay.forward_model(projection.params(fit)).magnitude
+    law = noise_law(replicate_signals, curve)
+    if law.weighted:
+        projection = Projection(assay, bounds, should_cancel=should_cancel, point_weights=law.weights(curve))
+        fit = projection.fit()
+    return law, projection, fit, curve
+
+
+def _widened(
+    interval: Callable[..., Optional[KaInterval]], key: str, fit: ProjectedFit, factors
+) -> Optional[KaInterval]:
+    """The interval of *key* cut with its design effect in *factors*, marked where that effect is undefined (``None``)."""
+    factor = factors.get(key, 1.0)
+    found = interval(key, fit, inflation=1.0 if factor is None else factor)
+    return found if factor is not None else _undefined(found)
+
+
+def _undefined(interval: Optional[KaInterval]) -> Optional[KaInterval]:
+    """*interval* marked as cut without the design effect that applied to it."""
+    return None if interval is None else replace(interval, inflation_undefined=True)
 
 
 def _titrant_stock(assay: BaseAssay) -> Optional[float]:
@@ -1360,14 +1380,13 @@ def fit_measurement_set_per_replica(
     # replicate's own fit and the test between them — counts a titration point
     # by the same precision.
     given_signals = ms.signals[rows]
-    law = noise_law(given_signals)
-    weights, curve = _point_weights(grid_assay, bounds, law, should_cancel)
+    law, average, average_fit, curve = _noise_and_weights(grid_assay, bounds, given_signals, should_cancel)
     projection = Projection(
         grid_assay,
         bounds,
         signals=given_signals,
         should_cancel=should_cancel,
-        point_weights=weights,
+        point_weights=average.point_weights,
     )
     # Each row's own fit is both the replicate's reported fit and the residual
     # the shared-Ka test weights it by, so it is searched once and used twice.
@@ -1394,7 +1413,7 @@ def fit_measurement_set_per_replica(
     else:
         # The replicates used are the ones given: their average, its noise law
         # and the weights a fit of it runs with are those of the shared projection.
-        result = _fit_weighted(grid_assay, config, bounds, law, weights, curve, **record)
+        result = _fit_weighted(grid_assay, config, law, average, average_fit, curve, **record)
     result.replica_fits = replica_fits
     result.fit_config['per_replicate'] = True
     result.metadata['active_replica_ids'] = list(given)
@@ -1457,7 +1476,8 @@ def _replicate_additions(
         if len(alone.free_ka) == 2:
             factors.append(joint_inflation(alone, fit, additions=additions, titrant_stock=stock))
         else:
-            factors.append(max([1.0, *inflation(alone, fit, additions=additions, titrant_stock=stock).values()]))
+            found = inflation(alone, fit, additions=additions, titrant_stock=stock).values()
+            factors.append(max([1.0, *(factor for factor in found if factor is not None)]))
         alone_fits.append((alone, fit))
     return factors, replicate_scatter_ssr(alone_fits, additions, stock)
 

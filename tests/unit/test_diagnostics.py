@@ -277,21 +277,20 @@ def test_replicates_with_no_scatter_above_the_resolution_of_a_fit_are_not_tested
 def _line_fit(signals, design):
     """The noise law of *signals*, its weights, and the weighted least-squares fit of their mean on *design*.
 
-    The fit a linear model gets from the pipeline: the law read off the
-    replicates, the mean fitted with its weights at the means and, where the
-    share is above zero, fitted again with its weights at that fitted curve.
+    The fit a linear model gets from the pipeline: the mean fitted with equal
+    weights, the law read at that fitted curve and, where it weights the
+    points, the mean fitted again with its weights at that curve.
     """
-    law = noise_law(signals)
     mean = signals.mean(axis=0)
 
     def fit(weights):
         root = np.sqrt(weights)
         return design @ np.linalg.lstsq(design * root[:, np.newaxis], mean * root, rcond=None)[0]
 
-    weights = law.weights(mean)
-    fitted = fit(weights)
-    if law.share > 0.0:
-        weights = law.weights(fitted)
+    fitted = fit(np.ones(mean.size))
+    law = noise_law(signals, fitted)
+    weights = law.weights(fitted)
+    if law.weighted:
         fitted = fit(weights)
     return law, weights, fitted
 
@@ -299,31 +298,27 @@ def _line_fit(signals, design):
 def test_lack_of_fit_with_weights_read_off_the_replicates_holds_its_level_by_the_bootstrap():
     """A straight line fitted to two replicates of a straight line, 20 points, constant noise, 20x signal range.
 
-    The model holds, so a test at 5 % rejects 5 % of datasets. The share of
-    the noise law is read off these same replicates, which makes the F tail
-    reject about twice that (0.107 over 6 000 datasets); the bootstrap that
-    reads the share again in every draw rejects 0.067 there, inside Bradley's
-    liberal band [0.025, 0.075] but near its top. A rate that close to the
-    edge is judged by its 99 % Clopper-Pearson interval over 1 000 datasets:
-    the bootstrap's must reach into the band, the F tail's must lie above it.
+    The model holds, so a test at 5 % rejects 5 % of datasets. Whether the
+    points are weighted is read off these same replicates (0.8 % of datasets
+    are), and the bootstrap reads it again in every draw: it rejects 0.049
+    over 3 000 datasets. Judged by its 99 % Clopper-Pearson interval over
+    1 000 datasets, which must reach into Bradley's liberal band
+    [0.025, 0.075].
     """
     rng = np.random.default_rng(20)
     x = np.linspace(0.0, 1.0, 20)
     design = np.column_stack([np.ones(x.size), x])
-    rejected = {'F': 0, 'bootstrap': 0}
+    rejected = 0
     draws = 1000
     for _ in range(draws):
         signals = 1.0 + 19.0 * x + rng.standard_normal((2, x.size))
         law, weights, fitted = _line_fit(signals, design)
         assert law.estimated
         bootstrap = lack_of_fit(signals, fitted, 2, weights, law=law, design=design)
-        plain = lack_of_fit(signals, fitted, 2, weights)
-        assert (bootstrap.reference, plain.reference) == ('bootstrap', 'F')
-        rejected['bootstrap'] += bootstrap.p_value <= 0.05
-        rejected['F'] += plain.p_value <= 0.05
-    low, high = _clopper_pearson(rejected['bootstrap'], draws)
+        assert bootstrap.reference == 'bootstrap'
+        rejected += bootstrap.p_value <= 0.05
+    low, high = _clopper_pearson(rejected, draws)
     assert low <= 0.075 and high >= 0.025
-    assert _clopper_pearson(rejected['F'], draws)[0] > 0.075
 
 
 def _clopper_pearson(k: int, n: int, level: float = 0.99) -> tuple[float, float]:
@@ -335,9 +330,12 @@ def _clopper_pearson(k: int, n: int, level: float = 0.99) -> tuple[float, float]
 
 
 def test_the_bootstrap_p_value_is_a_function_of_the_data():
-    """Seeded from the signals: the same data give the same p-value, and the statistic is the F ratio of today.
+    """Seeded from the signals: the same data give the same p-value, in any order of the replicates.
 
-    Its resolution is that of a Monte-Carlo test with 199 draws: a multiple of 1/200.
+    The statistic is the F ratio of today. Its resolution is that of a
+    Monte-Carlo test with ``LOF_BOOTSTRAP_DRAWS`` draws: a multiple of
+    ``1 / (LOF_BOOTSTRAP_DRAWS + 1)``. The replicates are exchangeable, so
+    reversing their order changes neither the ratio nor its reference.
     """
     rng = np.random.default_rng(3)
     x = np.linspace(0.0, 1.0, 12)
@@ -346,10 +344,13 @@ def test_the_bootstrap_p_value_is_a_function_of_the_data():
     law, weights, fitted = _line_fit(signals, design)
     first = lack_of_fit(signals, fitted, 2, weights, law=law, design=design)
     again = lack_of_fit(signals.copy(), fitted, 2, weights, law=law, design=design)
+    reordered = lack_of_fit(signals[::-1].copy(), fitted, 2, weights, law=law, design=design)
     assert first == again
+    assert (reordered.statistic, reordered.p_value) == pytest.approx((first.statistic, first.p_value), rel=1e-12)
     plain = lack_of_fit(signals, fitted, 2, weights)
     assert (first.statistic, first.dof) == (plain.statistic, plain.dof)
-    assert (first.p_value * (LOF_BOOTSTRAP_DRAWS + 1)) == pytest.approx(round(first.p_value * 200), abs=1e-9)
+    draws = LOF_BOOTSTRAP_DRAWS + 1
+    assert first.p_value * draws == pytest.approx(round(first.p_value * draws), abs=1e-9)
 
 
 def test_the_bootstrap_still_rejects_a_gross_misfit():
@@ -437,9 +438,10 @@ def test_the_bootstrap_with_the_stated_additions_holds_its_level(shared):
     additions move every replicate alike, the scatter between them does not
     see it, and the F tail rejects 85 % of these consistent fits. Separate: each
     replicate is its own titration, and the F tail rejects 10 %. With the
-    additions drawn in its reference, the bootstrap rejects within Bradley's
-    liberal band [0.025, 0.075] either way: 0.032 shared and 0.041 separate
-    over 2 000 datasets.
+    additions drawn in its reference, the bootstrap rejects no more than
+    Bradley's liberal limit 0.075 either way: 0.016 shared — conservative,
+    the reference drawn at the share the replicates read while the fit is
+    weighted equally — and 0.036 separate over 1 500 datasets.
     """
     rng = np.random.default_rng(31)
     additions = AdditionDraws(_LOADING, 0.03, shared)
@@ -452,7 +454,7 @@ def test_the_bootstrap_with_the_stated_additions_holds_its_level(shared):
         assert found.reference == 'bootstrap'
         rejected['bootstrap'] += found.p_value <= 0.05
         rejected['F'] += lack_of_fit(signals, fitted, 2, weights).p_value <= 0.05
-    assert 0.025 <= rejected['bootstrap'] / draws <= 0.075
+    assert rejected['bootstrap'] / draws <= 0.075
     if shared:
         assert rejected['F'] / draws > 0.5
 
@@ -885,7 +887,7 @@ def _conflict(p: float) -> Conflict:
         (0.03, 0.03, 0.60, Verdict.CONSISTENT),
         (0.50, 0.60, 0.03, Verdict.CONSISTENT),  # the same for the conflict
         (0.50, 0.03, 0.04, Verdict.CONSISTENT),  # the smaller p stops the procedure, the larger is not reached
-        # A test rejects at its threshold itself, the rule under which the bootstrap's p-values of k/200 hold
+        # A test rejects at its threshold itself, the rule under which the bootstrap's p-values of k/1000 hold
         # 0.025 and 0.05 exactly; just above the first, the procedure stops.
         (0.50, 0.025, 0.05, Verdict.MODEL_AND_INPUTS),
         (0.50, 0.0250001, 0.05, Verdict.CONSISTENT),

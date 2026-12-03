@@ -625,13 +625,14 @@ def test_the_noise_reads_as_its_floor_and_proportional_part_with_the_law_s_sente
                 proportional=0.011,
                 reference=1.2e5,
                 n_replicates=8,
+                share_set=(min(share, 0.3), max(share, 0.7)) if share > 0.0 else (0.0, 0.6),
             )
             if not fields
             else NoiseLaw(**fields)
         )
 
     mixed = R.quality(result(noise=law(0.5)), None)
-    assert (mixed.noise, mixed.noise_note) == ('1.1 % + 890 a.u.', 'from replicate scatter')
+    assert (mixed.noise, mixed.noise_note) == ('1.1 % + 890 a.u.', 'weights the points')
     assert mixed.noise_tooltip.startswith('About 1.1 % of the signal plus 890 a.u. (scatter of 8 replicates')
     assert R.quality(result(noise=law(0.0)), None).noise == '890 a.u.'  # constant: the floor alone
     assert R.quality(result(noise=law(1.0)), None).noise == '1.1 %'  # proportional: the share of the signal

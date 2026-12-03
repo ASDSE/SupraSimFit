@@ -475,6 +475,11 @@ class KaInterval:
     inflation : float
         The design effect ``kappa`` the cut-off was widened by
         (:mod:`core.pipeline.inflation`); one for the plain F test.
+    inflation_undefined : bool
+        ``True`` where a design effect applied but could not be read for this
+        Ka — the fitted curve does not move with it at its estimate, on its
+        bound — so the cut-off is the plain F test's, possibly narrower than
+        the noise law or the additions call for.
     """
 
     low: float
@@ -490,6 +495,7 @@ class KaInterval:
     limited_by_high: str = ''
     one_step_p: float | None = None
     inflation: float = 1.0
+    inflation_undefined: bool = False
 
     def to_dict(self) -> dict:
         """Every field, as written to a results file."""

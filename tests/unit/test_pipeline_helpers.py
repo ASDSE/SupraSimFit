@@ -10,7 +10,7 @@ from core.assays.gda import GDAAssay
 from core.assays.ida import IDAAssay
 from core.data_processing.measurement_set import MeasurementSet
 from core.models.equilibrium import ida_signal
-from core.pipeline.diagnostics import lack_of_fit
+from core.pipeline.diagnostics import LOF_BOOTSTRAP_DRAWS, lack_of_fit
 from core.pipeline.fit_pipeline import FitConfig, _misfit, _resolve_bounds, fit_assay, fit_measurement_set, fit_view
 from core.pipeline.input_aware import input_aware
 from core.pipeline.inputs import TITRANT, AdditionError, ErrorModel
@@ -328,8 +328,8 @@ class TestTheNoiseLawTheFitCarries:
         Replicates whose noise grows with the signal make the low end of the
         titration the precise end, and the fit that counts it so is a different
         fit from the one that counts every point equally. The weights are those
-        of two-stage generalised least squares: the law at the curve of a first
-        fit weighted at the measured means, and one refit.
+        of two-stage generalised least squares: the law read at the curve of a
+        first fit with equal weights, its weights at that curve, and one refit.
         """
         x, y = _make_ida_data(IDA_TRUE, n_points=15)
         rng = np.random.default_rng(5)
@@ -340,10 +340,10 @@ class TestTheNoiseLawTheFitCarries:
         result = fit_measurement_set(ms, IDAAssay, _IDA_CONDITIONS, config)
 
         assert result.noise.estimated and result.noise.n_replicates == 4
-        assert 0.0 < result.noise.share <= 1.0
+        assert result.noise.weighted and 0.0 < result.noise.share <= 1.0
         assay = self._ida_assay(ms.average_signal(), x)
         bounds = _resolve_bounds(assay, GDA_IDA_RECOVERY_BOUNDS)
-        first = Projection(assay, bounds, point_weights=result.noise.weights(assay.y_data.magnitude))
+        first = Projection(assay, bounds)
         curve = assay.forward_model(first.params(first.fit())).magnitude
         weights = result.noise.weights(curve)
         assert weights.max() > 2 * weights.min(), 'the law has to weight the points differently to be tested'
@@ -412,19 +412,23 @@ class TestTheNoiseLawTheFitCarries:
         pure_error_mean_square = float(np.sum(scatter**2)) / ((rows - 1) * (points - 2))
         assert test.dof[1] == (rows - 1) * (points - 2)
         assert test.statistic == pytest.approx(misfit_mean_square / pure_error_mean_square, rel=1e-6)
-        # A Monte-Carlo p-value over 199 draws: (1 + exceedances) / 200.
-        assert round(test.p_value * 200, 9) == int(round(test.p_value * 200)) and 0.0 < test.p_value <= 1.0
+        # A Monte-Carlo p-value over B draws: (1 + exceedances) / (B + 1).
+        draws = LOF_BOOTSTRAP_DRAWS + 1
+        assert round(test.p_value * draws, 9) == int(round(test.p_value * draws)) and 0.0 < test.p_value <= 1.0
 
 
 class TestAFitWithNothingToWidenIsTheFitItWas:
-    """No law with a share of proportional noise and no error of the additions: the numbers of the engine without them.
+    """No weights and no error of the additions: the numbers of the engine without them.
 
     The pinned literals are what commit 47a66e2 — before the two-stage
     weights and the design effects of :mod:`core.pipeline.inflation` — computed
-    for these fixed datasets. On this path the weights are exactly one, no
-    refit is made and every design effect is exactly 1.0, which multiplies
-    exactly, so the numbers must not move by a single bit. A change that moves
-    them has reordered the arithmetic of the unweighted path.
+    for these fixed datasets. On this path the weights are exactly one and no
+    refit is made, so the fit must not move by a single bit; a single
+    titration has no design effect either, so its interval is pinned too.
+    Replicates that do not reject constant noise are fitted unweighted, and
+    their interval is widened to hold for every share they accept. A change
+    that moves the pinned numbers has reordered the arithmetic of the
+    unweighted path.
     """
 
     def test_a_single_titration(self):
@@ -449,12 +453,15 @@ class TestAFitWithNothingToWidenIsTheFitItWas:
             FitConfig(custom_bounds=GDA_IDA_RECOVERY_BOUNDS, per_replica=True),
         )
 
-        assert result.noise.estimated and result.noise.share == 0.0
+        assert result.noise.estimated and not result.noise.weighted
         interval = result.intervals['Ka_guest']
         assert result.parameters['Ka_guest'].magnitude == 1972634.0216546278
-        assert (interval.low, interval.high, interval.inflation) == (1902589.6815905347, 2045556.692844387, 1.0)
+        # The interval holds the plain F test's (1902589.6815905347, 2045556.692844387) and is wider: three
+        # replicates leave the share of proportional noise open, and it allows for every share they accept.
+        assert interval.low < 1902589.6815905347 and interval.high > 2045556.692844387 and interval.inflation > 1.0
         assert result.rmse == 2.2405649481255057
-        assert (result.diagnostics.misfit.p_value, result.diagnostics.misfit.reference) == (0.45, 'bootstrap')
+        # Its reference draws replicates at the law the scatter shows, which the bootstrap reads again per draw.
+        assert result.diagnostics.misfit.reference == 'bootstrap'
         assert [own.parameters['Ka_guest'].magnitude for own in result.replica_fits] == [
             1977679.586719383,
             1999978.1772710413,
@@ -520,7 +527,6 @@ class TestAStatedErrorOfTheAdditions:
                 custom_bounds=GDA_IDA_RECOVERY_BOUNDS, per_replica=False, errors=ErrorModel(additions=additions)
             )
             result = fit_measurement_set(ms, IDAAssay, _IDA_CONDITIONS, config)
-            assert result.conditional.intervals['Ka_guest'].inflation == 1.0, 'a constant law widens nothing'
             return result.intervals['Ka_guest'].inflation
 
         separate, shared = kappa(True), kappa(False)

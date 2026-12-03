@@ -5,11 +5,12 @@ whole of its noise, with one variance at every (whitened) titration point:
 ``cut = S_min (1 + m F(m, n - p) / (n - p))``. Two things the user's data can
 state make that wrong.
 
-- A noise law read off the replicates (:mod:`core.pipeline.noise`) weights the
-  points by a share of proportional noise that a handful of replicates
-  determine only loosely. Under any other share the scatter has another shape,
-  and the share the weights were built from is one of many the replicates
-  accept.
+- A noise law read off the replicates (:mod:`core.pipeline.noise`) states a
+  share of proportional noise that a handful of replicates determine only
+  loosely. The points are weighted by it where the replicates reject constant
+  noise and equally otherwise; either way the true share may be any of the
+  many the replicates accept, and under another share the scatter has another
+  shape than the weights assume.
 - A random error of each titrant addition (:class:`~core.pipeline.inputs.AdditionError`)
   moves every point along the titrant axis. For additions into one cuvette
   most of it moves the whole curve the way another Ka would, so the residual
@@ -44,21 +45,32 @@ One covariance carries both sources, ``Ω(λ) = σ²_PM D̃_λ + G_w``:
   on the whitened residual ``r``, ``N`` an orthonormal basis of the complement
   of ``[C | K]``, between ``10⁻¹² σ̂²`` (the numerical zero it is truncated
   to) and ``σ̂²``, which it is without additions.
-- ``D_λ = g(λ) / g(λ̂)`` is the variance of every point under the share ``λ``
-  over the variance the weights assume, and ``D̃_λ`` is it scaled so that
+- ``D_λ = g(λ) w`` is the variance of every point under the share ``λ`` over
+  the variance the weights ``w`` assume (``1/g(λ̂)`` where the law weights the
+  points, one otherwise), and ``D̃_λ`` is it scaled so that
   ``tr((I - H_J) D̃_λ) = n - p``: the residual variance ``σ²_PM`` the fit
   reads is spread over the points in the shape ``λ`` gives it. ``D̃ = I``
   without a law.
 
 The factor is the largest over the shares the replicates accept at 99 %
 (``NoiseLaw.share_set``), the device of Berger & Boos (1994, JASA 89:1012) for
-a nuisance parameter known only to a confidence set, and never below 1, so no
-cut-off is tighter than the plain F test's. It is not monotone in what is
+a nuisance parameter known only to a confidence set, whether the fit was
+weighted or not, and never below 1, so no cut-off is tighter than the plain F
+test's. It is not monotone in what is
 stated: with additions the residual variance beside them is ``σ²_PM <= σ̂²``,
 so a factor that carries a law and additions can come out below the factor of
-the law alone, which the conditional interval carries. Without a law of positive share and
-without additions every factor is exactly 1.0, computed from nothing, so the
-cut-off multiplies by 1.0 and the interval is the profile's own to the last bit.
+the law alone, which the conditional interval carries. Without a law read off
+replicates (a single titration, or replicates that scatter at too few points),
+or with one whose set holds the share zero alone, and without additions, every
+factor is exactly 1.0, computed from nothing, so the cut-off multiplies by 1.0
+and the interval is the profile's own to the last bit.
+
+The factor of a Ka is not defined where the fitted curve does not move with
+that Ka — a Ka on its bound past which the curve no longer changes: its
+linearised estimate then has no variance to compare. :func:`inflation` says so
+with ``None`` for that Ka, and the fit records it on the interval
+(``KaInterval.inflation_undefined``) rather than taking the plain F test's
+cut-off for a widened one.
 """
 
 from __future__ import annotations
@@ -175,11 +187,11 @@ def inflation(
     fit : ProjectedFit
         The conditional fit.
     law : NoiseLaw, optional
-        The noise law the point weights come from. It counts only when it was
-        estimated and its share is above zero.
+        The noise law read off the replicates, which the point weights come
+        from where it weights the points. It counts wherever it was estimated.
     curve : np.ndarray, optional
-        The signal the point weights were computed at: the fitted curve when
-        the fit was refitted with weights from it, the projection's own signal
+        The signal the law was read at and the point weights computed at: the
+        fitted curve of the first, unweighted fit, the projection's own signal
         (the mean of the replicates) when omitted.
     additions : AdditionError, optional
         The stated random error of each titrant addition.
@@ -190,10 +202,11 @@ def inflation(
 
     Returns
     -------
-    dict[str, float]
+    dict[str, float | None]
         One factor per free Ka of the projection. Exactly 1.0 for every Ka,
-        computed from nothing, when neither a law of positive share nor
-        additions apply; 1.0 for a Ka whose factor is not a finite number.
+        computed from nothing, when neither a law nor additions apply;
+        ``None`` for a Ka whose factor is not defined (see the module
+        docstring).
     """
     found = _factors(projection, fit, law, curve, additions, n_replicates, titrant_stock)
     if found is None:
@@ -201,8 +214,10 @@ def inflation(
     sandwich, model = found
     with np.errstate(divide='ignore', invalid='ignore'):
         ratios = np.array([np.diagonal(v) / np.diagonal(model) for v in sandwich])
-    ratios = np.where(np.isfinite(ratios), ratios, 1.0)
-    return {key: float(max(1.0, ratios[:, j].max())) for j, key in enumerate(projection.free_ka)}
+    return {
+        key: float(max(1.0, ratios[:, j].max())) if np.isfinite(ratios[:, j]).all() else None
+        for j, key in enumerate(projection.free_ka)
+    }
 
 
 def joint_inflation(
@@ -382,7 +397,7 @@ def _factors(
         if share is None:
             shape = np.ones(n)
         else:
-            shape = law.relative_variance(signal, share) / law.relative_variance(signal)
+            shape = law.relative_variance(signal, share) * law.weights(signal)
             shape = shape * (n - p) / float(unexplained @ shape)
         omega = np.diag(beside * shape) + added
         sandwich.append(estimator @ omega @ estimator.T)
@@ -390,8 +405,8 @@ def _factors(
 
 
 def _shares(law: NoiseLaw | None) -> np.ndarray | None:
-    """The shares the replicates accept, ``None`` when no law of positive share was read."""
-    if law is None or not law.estimated or not law.share > 0:
+    """The shares the replicates accept, ``None`` when no law was read or its set holds the share zero alone."""
+    if law is None or not law.estimated or not law.share_set[1] > 0.0:
         return None
     low, high = law.share_set
     inside = np.arange(np.ceil(low / _SHARE_STEP), np.floor(high / _SHARE_STEP) + 1) * _SHARE_STEP

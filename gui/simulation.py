@@ -106,7 +106,7 @@ PARAM_DEFAULTS: dict[str, _ParamDefault] = {
 MODEL_DEFAULTS: dict[AssayType, dict[str, _ParamDefault]] = {
     AssayType.IDA: {
         'Ka_dye': _ParamDefault(1.68e7, 1e4, 1e10),
-        'Ka_guest': _ParamDefault(2.81e8, 1e5, 1e11),
+        'Ka_guest': _ParamDefault(2.82e8, 1e5, 1e11),
         'I0': _ParamDefault(9510.0, 0.0, 1e4),
         'I_dye_free': _ParamDefault(5.09e8, 0.0, 1e9),
         'I_dye_bound': _ParamDefault(6.09e10, 0.0, 1e11),

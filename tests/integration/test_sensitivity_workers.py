@@ -180,7 +180,13 @@ def test_the_point_weights_of_the_run_reach_every_worker_process(batch):
     signal = batch['ms'].average_signal()
     # Proportional noise: the weights fall as the square of the signal, which
     # is as far from equal weighting as this law goes.
-    law = NoiseLaw(NoiseBasis.REPLICATES, share=1.0, reference=float(np.sqrt(np.mean(signal**2))), n_replicates=3)
+    law = NoiseLaw(
+        NoiseBasis.REPLICATES,
+        share=1.0,
+        reference=float(np.sqrt(np.mean(signal**2))),
+        n_replicates=3,
+        share_set=(1.0, 1.0),
+    )
     weights = law.weights(signal)
 
     weighted = _evaluate(batch, on_result=lambda index, value: None, should_cancel=lambda: False, point_weights=weights)

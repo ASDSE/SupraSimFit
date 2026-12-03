@@ -27,20 +27,20 @@ DEMO: dict[str, str] = {
     'off': 'A',
     'used': '7 of 8',
     'aware': '1.59\u202f×\u202f10⁸',
-    'aware_interval': '1.14 – 2.08\u202f×\u202f10⁸ M⁻¹',
-    'entered': '2.81\u202f×\u202f10⁸',
-    'entered_interval': '1.74 – 4.50\u202f×\u202f10⁸ M⁻¹',
+    'aware_interval': '1.15 – 2.08\u202f×\u202f10⁸ M⁻¹',
+    'entered': '2.82\u202f×\u202f10⁸',
+    'entered_interval': '1.75 – 4.49\u202f×\u202f10⁸ M⁻¹',
     'conflict': 'Inputs conflict',
-    'p_moved': 'p = 0.32',
-    'p_entered': 'p ≤ 0.005',
-    'depth': '44.5',
+    'p_moved': 'p = 0.29',
+    'p_entered': 'p ≤ 0.001',
+    'depth': '44.7',
     'card_aware': '0.0',
     'card_entered': '54.2',
     'seed': '0',
     'n': '1024',
     'spread': '×/÷\u00a01.19',
     'decades': '1 SD · 0.077 decades',
-    'centre': '2.81\u202f×\u202f10⁸ M⁻¹',
+    'centre': '2.82\u202f×\u202f10⁸ M⁻¹',
     'shares': 'Guest (titrant) 0.45, K<sub>a</sub>,dye 0.30, [Host]<sub>0</sub> 0.22, [Dye]<sub>0</sub> 0.036',
     'top': 'Guest (titrant)',
     'exact': '0.0573',
@@ -139,8 +139,13 @@ precisely the data fix K<sub>a</sub> is the interval, not R&sup2;.</p>
 <p>The side panel, <i>Fit details</i>, holds everything else the fit reports.</p>
 <ul>
 <li><i>Fit quality</i>: R&sup2;, RMSE, the replicates used, and the noise the replicates show
-&mdash; a constant part in a.u. plus a part proportional to the signal &mdash; by which the fit
-weights the points.</li>
+&mdash; a constant part in a.u. plus a part proportional to the signal. The fit weights the points
+by it only where the replicates show clearly that the noise grows with the signal; otherwise it
+counts every point equally, since two or three replicates rarely tell the two kinds of noise
+apart. Either way the interval allows for every mix of the two the replicates leave open. The
+proportional part is read on the signal as you loaded it: if you subtracted a blank or reference
+first, it is read on the shifted signal, not on what the detector saw, and the weights follow
+that.</li>
 <li><i>Replicates</i>: each replicate&rsquo;s own fit, where each is fitted separately.</li>
 <li><i>Diagnostics</i>: whether the curve misses the data by more than their scatter allows, and
 whether the inputs together moved further than you stated. A test that could not run gives its

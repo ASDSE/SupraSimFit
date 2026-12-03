@@ -704,7 +704,7 @@ def test_fit_quality_is_a_two_by_two_grid_with_noise_beside_the_replicates_used(
     window, session = _window(qapp, monkeypatch, aware_result(noise=law))
     view = session._results
 
-    assert view.noise.text() == '0.6 % + 80 a.u.' and view.noise_note.text() == 'from replicate scatter'
+    assert view.noise.text() == '0.6 % + 80 a.u.' and view.noise_note.text() == 'points weighted equally'
     assert view.noise_stat.toolTip().startswith('About 0.6 % of the signal plus 80 a.u.')
     origin = view.used.mapTo(view.side, view.used.rect().topLeft())
     beside = view.noise.mapTo(view.side, view.noise.rect().topLeft())

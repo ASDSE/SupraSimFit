@@ -16,7 +16,6 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from scipy.optimize import minimize_scalar
 
 import core.pipeline.noise as noise
 from core.pipeline.noise import MIN_REPLICATES, NoiseBasis, NoiseLaw, noise_law, replicate_scatter
@@ -60,38 +59,6 @@ def _raw_share(signals):
 
     nodes = np.linspace(0.0, 1.0, 101)
     return float(nodes[int(np.argmin([objective(node) for node in nodes]))])
-
-
-def _unguarded_share(signals):
-    """The share the objective reads with no floor on ``u`` and every point that scatters after detrending counted.
-
-    Written out here rather than imported: on data where no mean is zero and
-    every point scatters, the guards of :func:`noise_law` must change nothing,
-    and this is the estimator they guard.
-    """
-    signals = np.asarray(signals, dtype=float)
-    mean = signals.mean(axis=0)
-    relative = mean**2 / np.mean(mean**2)
-
-    def scatter(share):
-        residuals, leverage = replicate_scatter(signals, 1.0 / ((1.0 - share) + share * relative))
-        return np.sum(residuals**2, axis=0) / (1.0 - leverage)
-
-    def objective(share):
-        logs = np.log(scatter(share))
-        return float(np.sum((logs - logs.mean()) ** 2))
-
-    nodes = np.linspace(0.0, 1.0, 101)
-    values = np.array([objective(node) for node in nodes])
-    best = int(values.argmin())
-    refined = minimize_scalar(
-        objective,
-        bounds=(nodes[max(best - 1, 0)], nodes[min(best + 1, 100)]),
-        method='bounded',
-        options={'xatol': 1e-5},
-    )
-    share = float(refined.x) if refined.fun < values[best] else float(nodes[best])
-    return 0.0 if share < 1e-5 else 1.0 if share > 1.0 - 1e-5 else share
 
 
 def test_constant_noise_reads_a_share_of_zero_and_the_true_floor(gda_clean):
@@ -171,7 +138,15 @@ def test_the_relative_variance_is_the_law_at_the_signal_it_is_given_and_the_weig
     other weights on another curve; a share of zero, the law's or one asked
     for, is exactly one.
     """
-    law = NoiseLaw(NoiseBasis.REPLICATES, share=0.4, floor=3.0, proportional=0.02, reference=10.0, u_floor=0.04)
+    law = NoiseLaw(
+        NoiseBasis.REPLICATES,
+        share=0.4,
+        floor=3.0,
+        proportional=0.02,
+        reference=10.0,
+        u_floor=0.04,
+        share_set=(0.1, 0.7),
+    )
     signal = np.array([0.0, 1.0, 10.0, -20.0])
     # u = 0, 0.01, 1, 4 -> max(u, 0.04) = 0.04, 0.04, 1, 4
     assert law.relative_variance(signal) == pytest.approx([0.616, 0.616, 1.0, 2.2], rel=1e-15)
@@ -180,30 +155,6 @@ def test_the_relative_variance_is_the_law_at_the_signal_it_is_given_and_the_weig
     assert np.array_equal(law.relative_variance(signal, share=0.0), np.ones(4))
     for unread in (NoiseLaw(NoiseBasis.SINGLE_TITRATION), NoiseLaw(NoiseBasis.TOO_FEW_POINTS, n_replicates=3)):
         assert np.array_equal(unread.relative_variance(signal, share=0.7), np.ones(4))
-
-
-def test_weights_read_off_a_curve_spread_no_wider_than_that_curve_does():
-    """A mean that its own noise pushed near zero gets a weight set by that noise; the curve's point does not.
-
-    Constant noise, two replicates, a curve whose lowest point is 0.4 % of its
-    highest (the GDA ground truth at 12 points). Where the share comes out
-    above zero by chance, the weights at the measured means spread wider than
-    the curve itself could make them in about 5 % of datasets (16 of these
-    300, up to ratios of 1e5 to 1e6), because one mean landed nearer zero than
-    any point of the curve; read off the true curve they are bounded by that
-    curve's range of ``u``, whatever the means did.
-    """
-    curve = _make_gda_data(GDA_TRUE, n_points=12)[1]
-    bound = np.max(curve**2) / np.min(curve**2)
-    rng = np.random.default_rng(12)
-    beyond = 0
-    for _ in range(300):
-        signals = curve + 0.01 * np.ptp(curve) * rng.standard_normal((2, curve.size))
-        law = noise_law(signals)
-        at_curve, at_means = law.weights(curve), law.weights(signals.mean(axis=0))
-        assert at_curve.max() / at_curve.min() <= bound * (1 + 1e-12)
-        beyond += at_means.max() / at_means.min() > bound
-    assert beyond >= 0.01 * 300
 
 
 def test_scaling_every_signal_leaves_the_shape_and_scales_the_level(gda_clean):
@@ -331,30 +282,6 @@ def test_blank_subtracted_replicates_read_a_finite_law(gda_clean):
         json.dumps(law.to_dict(), allow_nan=False)
 
 
-def test_the_guards_change_nothing_where_no_mean_is_zero_and_every_point_scatters(gda_clean, ida_clean):
-    """On data the guards do not act on, the share is the unguarded estimator's, to 1e-8.
-
-    The floor on ``u`` is the smallest ``u`` of all points, so it clips
-    nothing; the scattering set is every point; and the snap to a share of 1
-    is the unguarded one wherever the objective is finite there.
-    """
-    for fixture in (gda_clean, ida_clean):
-        curve = fixture[1].magnitude
-        for seed in range(12):
-            kind = seed % 3
-            sd = (
-                np.full(curve.size, 0.02 * np.ptp(curve)),
-                0.02 * curve,
-                np.hypot(0.005 * np.ptp(curve), 0.02 * curve),
-            )
-            signals = _replicates(curve, sd[kind], m=2 + seed % 7, seed=seed, scale=0.02 * (seed % 2))
-            mean = signals.mean(axis=0)
-            assert (mean != 0.0).all()
-            law = noise_law(signals)
-            assert law.u_floor == pytest.approx(np.min(mean**2) / law.reference**2, rel=1e-12)
-            assert law.share == pytest.approx(_unguarded_share(signals), abs=1e-8)
-
-
 def test_the_weights_spread_no_wider_than_the_range_of_u_the_law_was_read_on(gda_clean):
     """``max(w)/min(w) <= max u / u_floor``, with equality only at a share of one.
 
@@ -372,7 +299,13 @@ def test_the_weights_spread_no_wider_than_the_range_of_u_the_law_was_read_on(gda
         bound = u.max() / (u_floor if u_floor > 0.0 else u.min())
         assert bound > 1e4 or u_floor > 0.0
         for share in np.linspace(0.0, 1.0, 11):
-            law = NoiseLaw(NoiseBasis.REPLICATES, share=float(share), reference=reference, u_floor=u_floor)
+            law = NoiseLaw(
+                NoiseBasis.REPLICATES,
+                share=float(share),
+                reference=reference,
+                u_floor=u_floor,
+                share_set=(share, share),
+            )
             weights = law.weights(curve)
             spread = weights.max() / weights.min()
             if share == 1.0:
@@ -403,19 +336,17 @@ def test_constant_noise_at_a_near_zero_point_does_not_pull_the_share_to_one(gda_
 def test_the_reported_level_is_the_variance_the_data_were_drawn_with(gda_clean):
     """What ``floor`` and ``proportional`` claim, at the replicate count a real experiment has.
 
-    The level comes from the mean of ``log t_i``, which is biased low by the
-    mean of a log chi-square; at four replicates the correction is a factor
-    1.45, so a level read without it would be a third too small. Averaged over
-    150 datasets — geometrically, because the estimate is unbiased in the log —
-    the variance the law states at the rms signal is the one the data were
-    drawn with.
+    The level is the one the pseudo-likelihood profiles out, the mean of the
+    scatter over its expected shape, ``sum s_i/d_i / (N (m - 1))``. Averaged
+    over 150 datasets at four replicates, the variance the law states at the
+    rms signal is the one the data were drawn with.
     """
     curve = gda_clean[1].magnitude
     sd = 0.02 * np.ptp(curve)
     rng = np.random.default_rng(11)
     laws = [noise_law(curve + sd * rng.standard_normal((4, curve.size))) for _ in range(150)]
     level = np.array([law.floor**2 + (law.proportional * law.reference) ** 2 for law in laws])
-    assert np.exp(np.mean(np.log(level))) == pytest.approx(sd**2, rel=0.15)
+    assert np.mean(level) == pytest.approx(sd**2, rel=0.1)
 
 
 def test_the_share_set_holds_the_estimate_and_is_nothing_where_no_law_was_read(gda_clean):
@@ -495,25 +426,79 @@ def test_the_level_is_the_variance_at_the_rms_signal():
 
 
 def test_the_law_is_described_in_one_sentence():
-    """The five sentences the summary, the report and the CSV carry, to two digits."""
+    """The sentences the summary, the report and the CSV carry, to two digits, with whether the law weights the points."""
     scatter = '(scatter of 8 replicates about the curve)'
+    equal = 'the points are weighted equally, since the replicates do not tell it from constant noise'
     mixed = NoiseLaw(
-        NoiseBasis.REPLICATES, share=0.37, floor=890.4, proportional=0.011, reference=4.2e4, n_replicates=8
+        NoiseBasis.REPLICATES,
+        share=0.37,
+        floor=890.4,
+        proportional=0.011,
+        reference=4.2e4,
+        n_replicates=8,
+        share_set=(0.12, 0.81),
     )
-    assert mixed.describe() == f'about 1.1 % of the signal plus 890 a.u. {scatter}'
-    constant = NoiseLaw(NoiseBasis.REPLICATES, share=0.0, floor=2287.0, reference=4.2e4, n_replicates=8)
-    assert constant.describe() == f'constant, about 2300 a.u. {scatter}'
-    proportional = NoiseLaw(NoiseBasis.REPLICATES, share=1.0, proportional=0.0204, reference=4.2e4, n_replicates=8)
-    assert proportional.describe() == f'proportional to the signal, about 2.0 % of it {scatter}'
+    assert mixed.describe() == (
+        f'about 1.1 % of the signal plus 890 a.u. {scatter}; the points are weighted by it, its proportional part '
+        'read on the signal as entered — with a blank or reference subtracted beforehand, on the shifted signal.'
+    )
+    constant = NoiseLaw(
+        NoiseBasis.REPLICATES, share=0.0, floor=2287.0, reference=4.2e4, n_replicates=8, share_set=(0.0, 0.43)
+    )
+    assert constant.describe() == f'constant, about 2300 a.u. {scatter}; {equal} (share 0 to 0.43).'
+    proportional = NoiseLaw(
+        NoiseBasis.REPLICATES, share=1.0, proportional=0.0204, reference=4.2e4, n_replicates=8, share_set=(0.0, 1.0)
+    )
+    assert (
+        proportional.describe() == f'proportional to the signal, about 2.0 % of it {scatter}; {equal} (share 0 to 1).'
+    )
     # Written out in full at any magnitude: a normalised signal has a small floor.
     small = NoiseLaw(NoiseBasis.REPLICATES, share=0.0, floor=1.52e-5, reference=1.0, n_replicates=8)
-    assert small.describe() == f'constant, about 0.000015 a.u. {scatter}'
+    assert small.describe().startswith(f'constant, about 0.000015 a.u. {scatter}')
     assert NoiseLaw(NoiseBasis.SINGLE_TITRATION).describe() == (
         'taken as constant — one titration cannot show how the noise varies with the signal.'
     )
     assert NoiseLaw(NoiseBasis.TOO_FEW_POINTS, n_replicates=3).describe() == (
         'taken as constant — the replicates scatter at too few titration points to show how it varies.'
     )
+
+
+def test_the_points_are_weighted_only_where_the_replicates_reject_constant_noise(gda_clean):
+    """Weights of exactly one unless the 99 % share set excludes zero; then ``1/g`` at the law's share.
+
+    Many replicates of constant noise cannot reject a share of zero, and get
+    ``np.ones`` — the unweighted fit to the last bit. Many of proportional
+    noise reject it, and are weighted by the inverse of the variance the law
+    states, ``(1 - s) + s·u`` with ``u`` hand-computed from the curve.
+    """
+    curve = gda_clean[1].magnitude
+    constant = noise_law(_replicates(curve, np.full(curve.size, 0.02 * np.ptp(curve))), curve)
+    assert not constant.weighted and constant.share_set[0] == 0.0
+    assert np.array_equal(constant.weights(curve), np.ones(curve.size))
+    proportional = noise_law(_replicates(curve, 0.02 * curve), curve)
+    assert proportional.weighted and proportional.share_set[0] > 0.0
+    u = np.maximum(curve**2 / np.mean(curve**2), np.min(curve**2) / np.mean(curve**2))
+    share = proportional.share
+    assert proportional.weights(curve) == pytest.approx(1.0 / ((1.0 - share) + share * u), rel=1e-12)
+
+
+def test_duplicates_of_constant_noise_are_weighted_in_at_most_one_percent_of_datasets(gda_clean, ida_clean):
+    """The rule's false-weighting rate: the 99 % set, calibrated for the correlated scatter, excludes zero rarely.
+
+    3 000 sets of two replicates of constant noise on each ground truth, read
+    as the lack-of-fit bootstrap reads them (:func:`~core.pipeline.noise.read_shares`,
+    the grid share). The set's test of a share of zero is one of a boundary
+    value, so at its 1 % level it rejects about 0.5 %; found 0.3 to 0.8 %.
+    Without the Chandler-Bate adjustment the same test rejects up to 1.9 %
+    on the designs of eight points.
+    """
+    rng = np.random.default_rng(7)
+    for fixture in (gda_clean, ida_clean):
+        curve = fixture[1].magnitude
+        relative = curve**2 / np.mean(curve**2)
+        signals = curve + 0.02 * np.ptp(curve) * rng.standard_normal((3000, 2, curve.size))
+        _, weighted = noise.read_shares(signals, np.maximum(relative, relative.min()), np.ones(curve.size, bool))
+        assert weighted.mean() <= 0.01
 
 
 def test_replicate_scatter_removes_the_affine_part_of_every_replicate(gda_clean):

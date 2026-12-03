@@ -47,6 +47,7 @@ from core.pipeline.inputs import AdditionError, ErrorModel, InputSpec, perturb_t
 from core.pipeline.noise import NoiseBasis, NoiseLaw
 from core.pipeline.varpro import Projection, replicate_outliers
 from core.units import Q_
+from tests.conftest import IDA_TRUE, _make_ida_data
 
 _N = 12
 _CONC = 1e-5  # the dye of a host-into-dye titration, M
@@ -185,7 +186,7 @@ def test_with_nothing_stated_every_factor_is_exactly_one_and_nothing_is_solved(m
         raise AssertionError('the factor solved the model although nothing was stated')
 
     monkeypatch.setattr(projection, '_design', no_solve)
-    constant = NoiseLaw(NoiseBasis.REPLICATES, 0.0, 1.0, 0.0, 1.0, 3, 0.1, (0.0, 0.4))
+    constant = NoiseLaw(NoiseBasis.REPLICATES, 0.0, 1.0, 0.0, 1.0, 3, 0.1, (0.0, 0.0))
     single = NoiseLaw(NoiseBasis.SINGLE_TITRATION)
     for law in (None, constant, single):
         found = inflation(projection, fit, law=law)
@@ -230,6 +231,31 @@ def test_the_law_factor_is_the_largest_sandwich_over_the_accepted_shares():
     shapes = [law.relative_variance(signal, s) / law.relative_variance(signal) for s in shares]
     expected = max(1.0, max(_closed_forms(projection, fit, shapes=shapes)['Ka_dye']['law']))
     assert inflation(projection, fit, law=law)['Ka_dye'] == pytest.approx(expected, rel=1e-6)
+
+
+def test_a_law_that_does_not_weight_the_points_widens_by_the_largest_sandwich_over_its_set():
+    """A set reaching zero leaves the weights at one, and the interval still allows for every share in it.
+
+    The shape under each share is the law's variance over the unit variance
+    the unweighted fit assumes (Berger and Boos 1994: the worst case over the
+    set, whether or not the fit was weighted). On the IDA ground truth, 15
+    points and 1 % constant noise, the shares up to 0.6 put more variance where
+    Ka is read than the profile assumes.
+    """
+    x, y = _make_ida_data(IDA_TRUE, n_points=15)
+    y = y + 0.01 * np.ptp(y) * np.random.default_rng(3).standard_normal(y.size)
+    conditions = {key: Q_(IDA_TRUE[key], '1/M' if key == 'Ka_dye' else 'M') for key in ('Ka_dye', 'h0', 'd0')}
+    assay = ASSAY_CLASSES[AssayType.IDA](x_data=Q_(x, 'M'), y_data=Q_(y, 'au'), **conditions)
+    projection = Projection(assay, assay.get_default_bounds())
+    fit = projection.fit()
+    signal = projection.signals[0]
+    law = _law(signal, 0.4, (0.0, 0.6))
+    assert not law.weighted
+    shares = np.round(np.arange(0.0, 0.6 + 1e-9, 0.01), 12)
+    shapes = [law.relative_variance(signal, s) for s in shares]
+    expected = max(1.0, max(_closed_forms(projection, fit, shapes=shapes)['Ka_guest']['law']))
+    assert expected > 1.05
+    assert inflation(projection, fit, law=law)['Ka_guest'] == pytest.approx(expected, rel=1e-6)
 
 
 def test_at_the_estimated_share_alone_the_law_adds_nothing_to_the_additions():
@@ -313,7 +339,7 @@ def test_a_factor_is_never_below_one():
     projection = _dba(9, additions=0.0, noise=0.01)
     fit = projection.fit()
     signal = projection.signals[0]
-    below, above = (inflation(projection, fit, law=_law(signal, 0.5, s))['Ka_dye'] for s in ((0.0, 0.5), (0.5, 1.0)))
+    below, above = (inflation(projection, fit, law=_law(signal, 0.5, s))['Ka_dye'] for s in ((0.05, 0.5), (0.5, 1.0)))
     assert min(below, above) == pytest.approx(1.0, abs=1e-12)
     assert min(below, above) >= 1.0 and max(below, above) > 1.01
 
@@ -322,7 +348,7 @@ def test_a_factor_grows_with_the_set_of_shares_the_replicates_accept():
     projection = _dba(7, additions=0.0, noise=0.01)
     fit = projection.fit()
     signal = projection.signals[0]
-    sets = [(0.5, 0.5), (0.4, 0.6), (0.2, 0.8), (0.0, 1.0)]
+    sets = [(0.5, 0.5), (0.4, 0.6), (0.2, 0.8), (0.01, 0.99)]
     factors = [inflation(projection, fit, law=_law(signal, 0.5, s))['Ka_dye'] for s in sets]
     assert all(f >= 1.0 for f in factors)
     assert all(a <= b for a, b in zip(factors, factors[1:])) and factors[-1] > factors[0]

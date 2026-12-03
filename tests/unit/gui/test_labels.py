@@ -711,11 +711,11 @@ class TestFmtMisfit:
 
         floor = replace(_f_test(1680.0, 1.0 / (LOF_BOOTSTRAP_DRAWS + 1)), reference='bootstrap')
         assert fmt_misfit(floor) == (
-            'lack-of-fit F(9, 72) = 1680, p ≤ 0.005, simulated from the fitted curve and the noise law, '
+            'lack-of-fit F(9, 72) = 1680, p ≤ 0.001, simulated from the fitted curve and the noise law, '
             'with any addition error you stated'
         )
         # One draw at or above the ratio is a value of the simulation, and reads as one.
-        assert ', p = 0.01, ' in fmt_misfit(replace(floor, p_value=2.0 / (LOF_BOOTSTRAP_DRAWS + 1)))
+        assert ', p = 0.002, ' in fmt_misfit(replace(floor, p_value=2.0 / (LOF_BOOTSTRAP_DRAWS + 1)))
 
 
 class TestOneStepSentence:

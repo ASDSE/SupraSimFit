@@ -272,17 +272,18 @@ REPLICATED = Scenario(assay='GDA', regime=10.0, n_points=8, noise=0.02, proporti
 
 def test_a_row_says_what_the_replicates_showed_about_the_noise():
     """Every rate the noise-law checks report is read beside this share; a row without it says nothing."""
-    replicated = score(REPLICATED, 0)
+    # Eight replicates, enough for the law to reject constant noise at 99 %.
+    replicated = score(replace_replicates(REPLICATED, 8), 0)
     assert replicated['refused'] is None and replicated['error'] is None
     assert replicated['noise_basis'] == 'replicates'
     assert 0.0 <= replicated['noise_share'] <= 1.0
     # The scenario's noise grows with the signal, so the law should not read it
     # as flat; the share is what the weights are built from, and the weights
     # then differ along the titration.
-    assert replicated['noise_share'] > 0.0
+    assert replicated['noise_share'] > 0.0 and replicated['share_set'][0] > 0.0
     assert replicated['weight_ratio'] > 1.0
-    # A share above zero is read again at the fitted curve of a first fit, and
-    # the interval allows for every share the replicates leave possible.
+    # The points are weighted by the law at the fitted curve of a first fit,
+    # and the interval allows for every share the replicates leave possible.
     assert replicated['refit'] is True
     assert replicated['fit_weight_ratio'] > 1.0
     low, high = replicated['share_set']

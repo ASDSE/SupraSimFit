@@ -739,7 +739,9 @@ def widening_sentences(rows, result, name) -> list[str]:
     the width of a profile interval growing with the square root of the
     variance it allows for — and what the factor is a factor on. Nothing is
     said of an interval that was not widened. The joint region of a two-step
-    model is said by :func:`region_sentence`.
+    model is said by :func:`region_sentence`. An interval a design effect
+    applied to but could not be read for gets a sentence saying so, and that
+    its cut-off is the plain F test's.
 
     Parameters
     ----------
@@ -758,6 +760,21 @@ def widening_sentences(rows, result, name) -> list[str]:
     n_replicates = 1 if noise is None else noise.n_replicates
     sentences = []
     for spec in rows:
+        if not spec.is_log and spec.inflation_undefined:
+            causes = [
+                cause
+                for cause, applies in (
+                    ('the noise law the replicates leave uncertain', noise is not None and noise.estimated),
+                    ('the random error of each addition', additions is not None),
+                )
+                if applies
+            ]
+            sentences.append(
+                f'The interval of {name(spec.key)} could not be widened for {" and ".join(causes)}: at its estimate '
+                'on the bound the fitted curve no longer changes with it, so how much more it varies cannot be '
+                'worked out. Its closed side is cut at the plain F test and may be too narrow.'
+            )
+            continue
         if spec.is_log or spec.inflation is None or not spec.inflation > 1.0:
             continue
         by_law = spec.inflation if additions is None else (spec.conditional_inflation or 1.0)
@@ -810,7 +827,7 @@ def region_sentence(result) -> str | None:
         cause
         for cause, applies in (
             ('the random error of each addition', ErrorModel.from_dict(result.fit_config).additions is not None),
-            ('the noise law the replicates leave uncertain', noise is not None and noise.estimated and noise.share > 0),
+            ('the noise law the replicates leave uncertain', noise is not None and noise.estimated),
         )
         if applies
     ]
@@ -855,7 +872,7 @@ def fmt_p(p: float) -> str:
     Two significant figures and a bound past :data:`_P_FLOOR` and
     :data:`_P_CEILING`. A simulated lack-of-fit p-value is a multiple of
     ``1 / (LOF_BOOTSTRAP_DRAWS + 1)``; two figures write it to within that step
-    (``21/200`` reads ``0.1``), and :func:`fmt_test_p` writes its floor as a bound.
+    (``101/1000`` reads ``0.1``), and :func:`fmt_test_p` writes its floor as a bound.
     """
     if p < _P_FLOOR:
         return f'p < {_P_FLOOR:g}'
@@ -905,7 +922,7 @@ def fmt_misfit(test, *, named: bool = True) -> str:
     ratio reached the observed one, the
     p-value is the smallest the simulation can show,
     ``1 / (LOF_BOOTSTRAP_DRAWS + 1)``, and is written as the bound it is,
-    ``p ≤ 0.005``: the curve may miss the data by far more.
+    ``p ≤ 0.001``: the curve may miss the data by far more.
 
     Parameters
     ----------
@@ -932,7 +949,7 @@ def fmt_test_p(test) -> str:
 
     :func:`fmt_p`, except where no simulated ratio reached the observed one: the
     p-value is then the smallest the simulation can show, ``1 / (LOF_BOOTSTRAP_DRAWS +
-    1)``, and is written as the bound it is, ``p ≤ 0.005``.
+    1)``, and is written as the bound it is, ``p ≤ 0.001``.
     """
     if test.kind != 'runs' and test.reference == 'bootstrap':
         from core.pipeline.diagnostics import LOF_BOOTSTRAP_DRAWS

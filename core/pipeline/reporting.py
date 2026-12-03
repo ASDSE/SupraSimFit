@@ -81,6 +81,10 @@ class ParameterSummary:
         The design effect ``interval``'s cut-off was widened by
         (:attr:`~core.pipeline.varpro.KaInterval.inflation`): one where it was
         not widened, ``None`` where there is no interval.
+    inflation_undefined : bool
+        Whether a design effect applied to ``interval`` but could not be read
+        (:attr:`~core.pipeline.varpro.KaInterval.inflation_undefined`), so its
+        cut-off is the plain F test's.
     degenerate : bool
         Whether the data determine this parameter only in combination with
         others.
@@ -144,6 +148,7 @@ class ParameterSummary:
     conditional_at_bound: str = ''
     one_step_p: Optional[float] = None
     inflation: Optional[float] = None
+    inflation_undefined: bool = False
     conditional_inflation: Optional[float] = None
 
 
@@ -273,6 +278,7 @@ def summarize_parameters(result: FitResult) -> List[ParameterSummary]:
             conditional_at_bound='' if entered is None else _at_bound(entered, boxes.get(key)),
             one_step_p=None if ci is None else ci.one_step_p,
             inflation=None if ci is None else ci.inflation,
+            inflation_undefined=False if ci is None else ci.inflation_undefined,
             conditional_inflation=None if entered_ci is None else entered_ci.inflation,
         )
         rows.append(

@@ -48,7 +48,7 @@ import numpy as np
 from scipy.stats import f as f_dist
 
 from core.pipeline.inflation import paule_mandel, residual_space
-from core.pipeline.noise import _SHARE_NODES, NoiseLaw, _read_share, _scatter, _scattering_points, replicate_scatter
+from core.pipeline.noise import NoiseLaw, _scatter, _scattering_points, read_shares, replicate_scatter
 from core.pipeline.varpro import _R2_RESOLUTION, _RANK_RTOL, LEVEL, _norms
 
 #: Level of every test here: the 5 % convention of the confidence intervals
@@ -71,17 +71,13 @@ _INFORMED_WEIGHT = 0.01
 #: ``(1 + #{F* >= F}) / (B + 1)`` takes the values ``k / (B + 1)``, and a test
 #: that rejects at ``p <= alpha`` — the rule :func:`verdict` applies — is exact
 #: at ``alpha`` whenever ``(B + 1)·alpha`` is an integer and the reference is
-#: right (Davison and Hinkley 1997, ch. 4). At 199 that holds at 5 % and at the
+#: right (Davison and Hinkley 1997, ch. 4). At 999 that holds at 5 % and at the
 #: 2.5 % of the first step of Holm's procedure; the p-value moves in steps of
-#: 0.005, and 0.005 is the smallest it can be.
-LOF_BOOTSTRAP_DRAWS = 199
-
-# Numbers the bootstrap's share search holds at a time: it reads every draw at
-# all 101 shares of the grid at once, which takes memory in proportion to
-# draws x shares x replicates x points (300 MB for 199 draws of 8 replicates
-# at 100 points). In chunks of draws it stays near 8 MB per array; every draw
-# is read on its own, so the chunking changes no number.
-_LOF_CHUNK = 1 << 20
+#: 0.001, and 0.001 is the smallest it can be. A p-value near 5 % carries a
+#: Monte-Carlo standard error of sqrt(0.05·0.95/999) = 0.007, so whether a
+#: dataset near the level is judged adequate rests on the data rather than on
+#: the draws. They cost some 0.1 s per test.
+LOF_BOOTSTRAP_DRAWS = 999
 
 # Standard normal numbers the runs test's reference draws at a time: 8 MB of
 # them, however many residuals and parameters the fit has, where one draw of the
@@ -239,9 +235,9 @@ def lack_of_fit(
     - otherwise the p-value is that of a parametric bootstrap of the whole
       reading, ``reference = 'bootstrap'``. With weights of a noise law read
       off these same replicates (:func:`~core.pipeline.noise.noise_law`),
-      numerator and denominator share a share chosen to make the scatter
-      flattest, and the F tail rejects consistent fits too often (up to 11 %
-      at the 5 % level with two replicates). With a random error in each
+      whether the points are weighted and by which share are read off the
+      scatter the ratio is judged against, so the ratio is F only
+      approximately. With a random error in each
       addition, the error moves the mean curve in a way no fitted parameter
       follows, and where the replicates are repeated reads of one titration it
       moves all of them alike and leaves their scatter untouched, so the F
@@ -260,15 +256,17 @@ def lack_of_fit(
       root on the scatter's own space (:func:`_noise_fraction`), since drawn
       at the whole scatter the additions would be counted twice. With an
       estimated law the share is read again in each draw by the same
-      estimator on its grid, with ``u``, ``u_floor`` and the points that
-      scatter held at the data's, and the weights follow from it; otherwise
-      the weights are *weights*. The mean
+      estimator on its grid (:func:`~core.pipeline.noise.read_shares`), with
+      ``u`` read off *fitted*, ``u_floor`` and the points that scatter held at
+      the data's, and the draw is weighted by it where its 99 % set excludes
+      zero and equally otherwise, the rule the fit follows; otherwise the
+      weights are *weights*. The mean
       of the draw is refitted by weighted least squares, linearised at the
       fit, on the columns of *design*, and the ratio is formed by the same
       formula on the same degrees of freedom. The p-value is
       ``(1 + #{F* >= F}) / (B + 1)`` (Davison and Hinkley 1997, ch. 4). The
-      random numbers are seeded from the signals, so the same data give the
-      same p-value.
+      random numbers are seeded from the signals sorted at every point, so the
+      same data give the same p-value, in whatever order the replicates come.
 
     *n_params* is what the fit fitted
     (:attr:`~core.pipeline.input_aware.AwareFit.n_params`): a parameter held on
@@ -382,9 +380,10 @@ def _bootstrap_ratios(
     """The lack-of-fit ratio of :data:`LOF_BOOTSTRAP_DRAWS` replicate sets drawn about *fitted* (see :func:`lack_of_fit`).
 
     Every draw is read the way the data were. With an estimated *law*: the
-    share by the noise law's estimator on its grid, at the data's ``u``,
-    ``u_floor`` and points that scatter; the weights from that share; the pure
-    error from the scatter at those weights. Without one: the pure error from
+    share by the noise law's estimator on its grid, at ``u`` of *fitted* and
+    the data's ``u_floor`` and points that scatter; the weights from that
+    share where its 99 % set excludes zero, and one otherwise; the pure error
+    from the scatter at those weights. Without one: the pure error from
     the scatter at *weights*. Then the misfit of the mean after the weighted
     least-squares refit, linearised at the fit, on the leading
     ``n - dof[0]`` directions of the whitened design. The addition offsets
@@ -394,7 +393,10 @@ def _bootstrap_ratios(
     """
     m, n = signals.shape
     n_params = n - dof[0]
-    seed = np.random.SeedSequence(zlib.crc32(np.ascontiguousarray(signals, dtype=float).tobytes()))
+    # Seeded from the replicates sorted at every point, so the reference — and
+    # the p-value — do not depend on the order the replicates come in.
+    ordered = np.ascontiguousarray(np.sort(signals, axis=0), dtype=float)
+    seed = np.random.SeedSequence(zlib.crc32(ordered.tobytes()))
     rng = np.random.default_rng(seed)
     noise = rng.standard_normal((LOF_BOOTSTRAP_DRAWS, m, n))
     variance = pure_error / weights if law is None else law.level * law.relative_variance(fitted)
@@ -409,14 +411,14 @@ def _bootstrap_ratios(
         residuals, _ = _scatter(draws, weights[np.newaxis])
         sums = np.sum(residuals[:, 0] ** 2, axis=-2)
     else:
-        mean = signals.mean(axis=0)
-        relative = np.maximum(mean**2 / law.reference**2, law.u_floor)
-        scatters = _scattering_points(signals)
-        chunk = max(1, _LOF_CHUNK // (_SHARE_NODES * m * n))
-        shares, sums = np.empty(LOF_BOOTSTRAP_DRAWS), np.empty((LOF_BOOTSTRAP_DRAWS, n))
-        for start in range(0, LOF_BOOTSTRAP_DRAWS, chunk):
-            part = slice(start, start + chunk)
-            shares[part], sums[part], _ = _read_share(draws[part], relative, scatters, refine=False)
+        relative = np.maximum(fitted**2 / law.reference**2, law.u_floor)
+        read, weighted = read_shares(draws, relative, _scattering_points(signals))
+        shares = np.where(weighted, read, 0.0)
+        sums = np.empty((LOF_BOOTSTRAP_DRAWS, n))
+        for share in np.unique(shares):
+            drawn = shares == share
+            residuals, _ = _scatter(draws[drawn], (1.0 / ((1.0 - share) + share * relative))[np.newaxis])
+            sums[drawn] = np.sum(residuals[:, 0] ** 2, axis=-2)
     pure = np.sum(sums, axis=-1) / dof[1]
     misfit = np.empty(LOF_BOOTSTRAP_DRAWS)
     for share in np.unique(shares):

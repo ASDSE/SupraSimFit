@@ -12,10 +12,7 @@ scatter that carries the noise is therefore the scatter of each replicate about
 its OWN line in the mean curve (:func:`replicate_scatter`); the raw per-point
 variance of the replicates is not it. The replicated datasets in ``data/`` show
 why: their replicates differ by scale factors of 0.97 to 1.03, and a scale
-factor alone makes the raw spread grow with the signal. The raw spread of
-``data/DBA_system_host_to_dye.txt`` reads a proportional share of 0.97 (0.94
-once the default outlier removal has run) where the scatter about each
-replicate's own line reads 0.20 (0.37).
+factor alone makes the raw spread grow with the signal.
 
 :func:`noise_law` reads one shape parameter of the two-component law
 ``var(y) = a² + (b·y)²`` off that scatter — a constant floor plus a part
@@ -23,20 +20,25 @@ proportional to the signal, the standard analytical-chemistry model (Rocke and
 Lorenzato 1995). It contains constant, proportional and mixed noise exactly, its
 share of the two parts is bounded by construction because both variances are
 non-negative, and it uses ``y²``, so a point below zero is read like one
-above it.
+above it. The share is estimated by the gamma pseudo-likelihood of the scatter
+(Davidian and Carroll 1987, JASA 82:1079) and comes with the range of shares
+the scatter is consistent with at 99 %, calibrated for the correlation the
+detrending puts between the points (Chandler and Bate 2007, Biometrika 94:167).
 
-Only the SHAPE of the variance reaches the fit. The confidence interval's
-threshold is a residual-variance F threshold, which profiles the noise level
-out, so the level is reported, as the floor ``a`` in au and the proportional
-part ``b`` as a fraction of the signal, and is otherwise used only to draw the
-simulated replicates of the lack-of-fit test. What the fit gets is one vector
-of point weights, ``NoiseLaw.weights``, read off the curve the caller passes,
-which :class:`~core.pipeline.varpro.Projection` whitens its signal rows and
-design with; and the range of shares the scatter is consistent with,
-``NoiseLaw.share_set``, over which the interval allows for the share being
-an estimate. A single titration cannot show how the noise varies with the
-signal, and is fitted with weights of exactly one — the arithmetic of a fit
-without a noise law, to the last bit.
+Only the SHAPE of the variance reaches the fit, and only where the replicates
+show it: the points are weighted when the 99 % range of shares excludes zero,
+so the data reject constant noise, and otherwise every weight is exactly one —
+the arithmetic of a fit without a noise law, to the last bit. The confidence
+interval's threshold is a residual-variance F threshold, which profiles the
+noise level out, so the level is reported, as the floor ``a`` in au and the
+proportional part ``b`` as a fraction of the signal, and is otherwise used only
+to draw the simulated replicates of the lack-of-fit test. What the fit gets is
+one vector of point weights, ``NoiseLaw.weights``, read off the curve the
+caller passes, which :class:`~core.pipeline.varpro.Projection` whitens its
+signal rows and design with; and the range of shares the scatter is consistent
+with, ``NoiseLaw.share_set``, over which the interval allows for the share
+being an estimate, weighted or not. A single titration cannot show how the
+noise varies with the signal, and is fitted with weights of exactly one.
 """
 
 from __future__ import annotations
@@ -46,7 +48,6 @@ from enum import Enum
 
 import numpy as np
 from scipy.optimize import minimize_scalar
-from scipy.special import digamma
 from scipy.stats import chi2
 
 #: Replicates needed to read a noise law: a variance needs two values.
@@ -57,11 +58,17 @@ MIN_REPLICATES = 2
 # one left to judge them by.
 _MIN_SCATTER_POINTS = 3
 
-# Nodes of the share grid on [0, 1]. The objective need not be unimodal with
-# few replicates, so the minimum is found on a grid before it is refined; 101
-# nodes put them 0.01 apart, the last digit the law is reported to, and the
-# bounded refinement closes the rest. The whole search costs about 4 ms on
-# the replicated datasets in ``data/``, once per fit.
+# Titration points a share needs. Detrending on ``[1, ybar]`` leaves each
+# replicate ``n - 2`` directions; with one, every point's scatter is the same
+# multiple of its expected shape under every share, so the level takes it all
+# and the share is undetermined (the likelihood is flat in it). Two directions
+# are the fewest that tell the share from the level.
+_MIN_LAW_POINTS = 4
+
+# Nodes of the share grid on [0, 1]. The pseudo-likelihood need not be
+# unimodal with few replicates, so its maximum is found on a grid before it is
+# refined; 101 nodes put them 0.01 apart, the last digit the law is reported
+# to, and the bounded refinement closes the rest.
 _SHARE_NODES = 101
 
 # Absolute tolerance of the bounded refinement of the share: three digits
@@ -75,7 +82,13 @@ _SHARE_GRID = np.linspace(0.0, 1.0, _SHARE_NODES)
 # design effect over this set, the device of Berger and Boos (1994, JASA
 # 89:1012) for a nuisance parameter that is only estimated: the set misses the
 # true share with probability 0.01, and the interval's level is kept as it is.
+# The same set decides whether the points are weighted at all.
 _SHARE_SET_LEVEL = 0.99
+
+# A 2 x 2 information matrix whose determinant is below this fraction of the
+# product of its diagonal says the scatter carries no information on the share
+# apart from the level: every point's variance moves with the share alike.
+_SINGULAR = 1e-12
 
 
 class NoiseBasis(Enum):
@@ -97,8 +110,7 @@ class NoiseLaw:
         the other two state why the noise is taken as constant instead.
     share : float
         The share of the variance, at the rms signal, that grows with the
-        signal squared: ``0`` constant noise, ``1`` proportional noise. It is
-        the only number of the law that reaches the fit.
+        signal squared: ``0`` constant noise, ``1`` proportional noise.
     floor : float
         ``a``, in au: the standard deviation of the constant part of one
         replicate's noise.
@@ -106,15 +118,16 @@ class NoiseLaw:
         ``b``: the standard deviation of the proportional part, as a fraction
         of the signal.
     reference : float
-        The rms of the mean signal, in au. It is where the law's variance is
-        ``floor² + (proportional·reference)²`` and the weight is 1.
+        The rms of the signal the law was read at, in au. It is where the
+        law's variance is ``floor² + (proportional·reference)²`` and the
+        weight is 1.
     n_replicates : int
         How many replicates the law was read from.
     u_floor : float
-        The smallest ``u = ybar²/reference²`` among the titration points the
-        law was read on. A point below it takes the weight of a point at it:
-        the law is not extrapolated beneath the signals that showed it. ``0``
-        where a point the law was read on has a mean of zero.
+        The smallest ``u = signal²/reference²`` of the signal the law was read
+        at, among the titration points that scatter. A point below it takes
+        the weight of a point at it: the law is not extrapolated beneath the
+        signals that showed it.
     share_set : tuple[float, float]
         The shares the scatter is consistent with at 99 %, ``(low, high)``,
         always containing *share* (:func:`noise_law`). ``(0.0, 0.0)`` where no
@@ -134,6 +147,11 @@ class NoiseLaw:
     def estimated(self) -> bool:
         """Whether the replicates showed the law, rather than the noise being taken as constant."""
         return self.basis is NoiseBasis.REPLICATES
+
+    @property
+    def weighted(self) -> bool:
+        """Whether the law weights the points: the replicates reject constant noise, the share set excluding zero."""
+        return self.estimated and self.share_set[0] > 0.0
 
     @property
     def level(self) -> float:
@@ -168,47 +186,50 @@ class NoiseLaw:
         return (1.0 - s) + s * np.maximum(signal**2 / self.reference**2, self.u_floor)
 
     def weights(self, signal: np.ndarray) -> np.ndarray:
-        """Weight of every titration point, ``1 / relative_variance(signal)``.
+        """Weight of every titration point: ``1 / relative_variance(signal)`` where the law is :attr:`weighted`, else one.
 
         The weights are the inverse of the law's variance, scaled to 1 at the
         rms signal, so a point the replicates show to be twice as precise
         counts four times. The caller passes the curve the weights are read
-        off. Where the share is above zero that is the fitted curve of a first
-        fit, made with the weights at the means of the replicates: two-stage
-        generalised least squares with a variance that depends on the mean
-        (Carroll and Ruppert 1988, *Transformation and Weighting in
-        Regression*, ch. 2-3; Davidian and Carroll 1987, JASA 82:1079). The
-        curve, and not the means, because a mean that its own noise pushed
-        near zero would otherwise get a weight set by that same noise: a few
-        replicates of constant noise give weight ratios of 1e5 to 1e9 there
-        and land the binding constant many decades off. The weights are then
-        fixed: the conditional fit, the input-aware fit, every profile point
-        and every sensitivity sample see the same ones.
+        off: the fitted curve of a first, unweighted fit, the curve the law
+        was read at — two-stage generalised least squares with a variance that
+        depends on the mean (Carroll and Ruppert 1988, *Transformation and
+        Weighting in Regression*, ch. 2-3). The curve, and not the means,
+        because a mean that its own noise pushed near zero would otherwise get
+        a weight set by that same noise. The weights are then fixed: the
+        conditional fit, the input-aware fit, every profile point and every
+        sensitivity sample see the same ones.
 
-        Where no law was read, and where the share came out exactly zero, this
-        is ``np.ones`` — exactly, so that whitening by its square root multiplies
-        by 1.0 and the fit is the unweighted fit to the last bit.
+        The points are weighted only where the replicates reject constant
+        noise at 99 % (:attr:`weighted`). Everywhere else — no law read, or a
+        share set reaching zero — this is ``np.ones``, exactly, so that
+        whitening by its square root multiplies by 1.0 and the fit is the
+        unweighted fit to the last bit. A share the scatter cannot tell from
+        zero would otherwise weight the points by noise: two or three
+        replicates of constant noise put the estimate anywhere in ``[0, 1]``,
+        and a share near one on a titration whose signal falls to a small
+        fraction of its top gives weight ratios of 1e4 and more.
 
-        Size: ``max(w)/min(w) <= max(u) / u_floor``, reached only at
-        ``share == 1``; below that every weight is under ``1 / (1 - share)``.
-        The bound is the range of ``u`` over the points the law was read on,
-        and it is large when one of them has a mean near zero: a point whose
-        mean is 1 % of the largest can carry 1e4 times the weight of the top
-        point. That is the right weight when the noise really is proportional
-        down to that point.
+        Size: below a share of one every weight is under ``1 / (1 - share)``;
+        at one, ``max(w)/min(w) <= max(u) / u_floor``, the range of the curve
+        the law was read at over the points that scatter.
 
         Parameters
         ----------
         signal : np.ndarray
             The curve to read the weights off at each titration point, in au.
         """
-        return 1.0 / self.relative_variance(signal)
+        return 1.0 / self.relative_variance(signal, self.share if self.weighted else 0.0)
 
     def describe(self) -> str:
         """The law in one plain sentence, for the summary, the report and the CSV.
 
         The law is reported to two digits: what the scatter of a handful of
-        replicates shows, and no more.
+        replicates shows, and no more. Where it weights the points the
+        sentence says that its proportional part is read on the signal as
+        entered: proportional noise follows the signal the detector saw, and a
+        blank subtracted before the data were loaded moves the signal the law
+        reads by a constant the replicates cannot tell from the floor.
         """
         if self.basis is NoiseBasis.SINGLE_TITRATION:
             return 'taken as constant — one titration cannot show how the noise varies with the signal.'
@@ -216,11 +237,21 @@ class NoiseLaw:
             return 'taken as constant — the replicates scatter at too few titration points to show how it varies.'
         scatter = f'(scatter of {self.n_replicates} replicates about the curve)'
         if self.share == 0.0:
-            return f'constant, about {_two_digits(self.floor)} a.u. {scatter}'
-        percent = f'{100.0 * self.proportional:.1f} %'
-        if self.share == 1.0:
-            return f'proportional to the signal, about {percent} of it {scatter}'
-        return f'about {percent} of the signal plus {_two_digits(self.floor)} a.u. {scatter}'
+            law = f'constant, about {_two_digits(self.floor)} a.u. {scatter}'
+        elif self.share == 1.0:
+            law = f'proportional to the signal, about {100.0 * self.proportional:.1f} % of it {scatter}'
+        else:
+            law = f'about {100.0 * self.proportional:.1f} % of the signal plus {_two_digits(self.floor)} a.u. {scatter}'
+        if self.weighted:
+            return (
+                f'{law}; the points are weighted by it, its proportional part read on the signal as entered — '
+                'with a blank or reference subtracted beforehand, on the shifted signal.'
+            )
+        low, high = self.share_set
+        return (
+            f'{law}; the points are weighted equally, since the replicates do not tell it from constant noise '
+            f'(share {low:.2g} to {high:.2g}).'
+        )
 
     def to_dict(self) -> dict:
         """Every field, as written to a results file: the basis token and finite numbers."""
@@ -249,8 +280,8 @@ def replicate_scatter(signals: np.ndarray, weights: np.ndarray | None = None) ->
     and one scale in the mean signal, the affine freedom every registered model
     already has — with the points weighted by *weights*, and what is left is the
     noise. The columns are the same for all replicates, and :func:`_scatter`
-    projects every replicate off them at once. The noise law and the
-    lack-of-fit test, observed and simulated, all read the scatter there.
+    projects every replicate off them at once. The lack-of-fit test, observed
+    and simulated, reads the scatter there.
 
     The returned residuals are whitened, ``sqrt(w)·(y - alpha - beta·ybar)``,
     and the leverage ``h_i`` is how much of the fitted line one point carries:
@@ -297,95 +328,96 @@ def replicate_scatter(signals: np.ndarray, weights: np.ndarray | None = None) ->
     return residuals[0], leverage[0]
 
 
-def noise_law(signals: np.ndarray | None) -> NoiseLaw:
+def noise_law(signals: np.ndarray | None, curve: np.ndarray | None = None) -> NoiseLaw:
     """The noise law the replicates show, or why they cannot show one.
 
-    With ``ybar`` the mean signal and ``u_i = ybar_i² / mean(ybar²)``, a
-    candidate share ``lam`` states the relative variance
-    ``g_i(lam) = (1 - lam) + lam·max(u_i, u_floor)``, which is 1 at the rms
-    signal. Under the right share, the scatter of :func:`replicate_scatter`
-    whitened by ``1 / sqrt(g)`` is flat along the titration, so the estimate is
-    the share that makes it flattest:
+    The law is read at *curve*, the signal at each titration point:
+    ``u_i = curve_i² / mean(curve²)``, and a candidate share ``lam`` states
+    the relative variance ``g_i(lam) = (1 - lam) + lam·max(u_i, u_floor)``,
+    which is 1 at the rms signal. The fit passes the fitted curve of a first,
+    unweighted fit: the variance function is read at the predicted means
+    rather than at the sample means, whose own noise biases an estimate made
+    from few replicates (Davidian and Carroll 1987, JASA 82:1079, sec. 3;
+    Carroll and Ruppert 1988, ch. 3). Without a curve the law is read at the
+    mean of the replicates.
 
-    ``J(lam) = sum_i (log t_i - mean log t)²``, ``t_i = sum_r e_ri² / (1 - h_i)``
+    **Scatter.** Each replicate's deviation from the mean is detrended on the
+    columns ``[1, ybar]`` at equal weights — a fixed projection ``P = I - H``,
+    since under normal noise the deviations are independent of the mean — and
+    ``s_i = sum_r e_ri²`` is what is left at point ``i``. Under the share
+    ``lam`` it is ``c·d_i(lam)`` times a chi-square on ``m - 1`` degrees of
+    freedom, exactly, with ``d_i(lam) = sum_j P_ij² g_j(lam)`` and ``c`` the
+    level. The detrending is held at equal weights because a detrending
+    weighted by ``1/g(lam)`` passes through any point that ``lam`` gives most
+    of the weight, whose scatter then stays put while its variance shrinks.
 
-    over the points that scatter — those where the replicates differ at all,
-    and whose ``t_i`` stands above the rounding error of the projection that
-    produced it, decided once with equal weights so that every share is judged
-    on the same points. On a log scale because the spread of ``log t_i`` does
-    not depend on the noise level. The detrending is weighted by the same share
-    it is judged at, so there is one objective and no fixed-point iteration.
+    **Estimate.** With ``S`` the ``N`` points that scatter — those where the
+    replicates differ at all and whose scatter stands above the rounding error
+    of the projection — the gamma pseudo-likelihood with the level profiled
+    out, ``c(lam) = sum_S (s_i / d_i(lam)) / (N (m - 1))``, is
 
-    One wild value of one replicate moves the share: it enters that
-    replicate's detrending line and the mean curve as well as its own ``t_i``.
-    A replicate carrying it differs from the others, which is what the
-    replicate test of the fit judges (:func:`~core.pipeline.varpro.replicate_outliers`);
-    the law is read from whatever replicates it is handed.
+    ``l(lam) = -(m - 1)/2 · [sum_S log d_i(lam) + N log c(lam)]``
+
+    and the share is its maximum on ``[0, 1]``: the pseudo-likelihood of
+    Davidian and Carroll, which uses the scatter itself rather than its log
+    and is far less variable than a regression of ``log s_i`` (log chi-square
+    on one or two degrees of freedom is heavily skewed). The maximum is taken
+    on ``linspace(0, 1, 101)`` and refined by bounded Brent between the best
+    node's neighbours, kept only if higher; a refinement within its tolerance
+    of 0 is 0 and within it of 1 is 1. The level is ``c`` at the share, and
+    ``floor = sqrt(c(1 - lam))``, ``proportional = sqrt(c·lam)/reference``.
+
+    **Share set.** The likelihood treats the ``s_i`` as independent, which
+    they are not: the detrending mixes the points, ``cov(s_i, s_j) =
+    2(m - 1) c² V_ij²`` with ``V = P diag(g) P'``. Its ratio statistic
+    ``W(lam) = 2 (l(lam_hat) - l(lam))`` is then ``mu·chi2_1`` rather than
+    ``chi2_1``, with ``mu = (H⁻¹ J H⁻¹)_λλ / (H⁻¹)_λλ`` the ratio of the
+    sandwich variance of the share to its naive variance, ``H`` the
+    information the likelihood assumes and ``J`` the variance of its score —
+    the composite-likelihood adjustment of Chandler and Bate (2007, Biometrika
+    94:167) for a scalar parameter with the level profiled out. Both are known
+    in closed form here: with ``a_i = (d log d_i / d lam, 1)``, ``H = sum_S
+    a_i a_i'`` and ``J = sum_S,S rho_ij² a_i a_j'``, ``rho_ij = V_ij /
+    sqrt(d_i d_j)``, evaluated at the estimate. The set is the hull of the
+    grid shares with ``W(lam) / mu <= chi2_1(0.99)``, together with the
+    estimate. At the ends of ``[0, 1]`` the regular chi-square quantile is
+    conservative (Self and Liang 1987): a constant law is rejected at most 1 %
+    of the time and about 0.5 % of the time.
 
     ``u_floor`` is the smallest ``u_i`` among the points that scatter, and
-    every ``u_i`` below it is read as ``u_floor``: a point that judges nothing,
-    such as a blank-subtracted point that is zero in every replicate, is given
-    the variance of the smallest signal the law was read on, and the law is not
-    extrapolated beneath it. ``J`` is infinite where a share makes a variance
-    zero, which only a point that scatters with a mean of exactly zero can do,
-    at a share of 1.
-
-    The minimum is taken on ``linspace(0, 1, 101)`` and then refined by bounded
-    Brent between the best node's neighbours, kept only if it is lower — the
-    grid because ``J`` need not be unimodal with few replicates. A refinement
-    that ends within its own tolerance of 0 is 0, so a share of zero is exactly
-    zero; one that ends within it of 1 is 1 where ``J(1)`` is finite. Nothing
-    here draws a random number.
-
-    The level ``c`` follows from the same scatter, as the mean of ``log t_i``
-    corrected for the bias of a log chi-square on ``m - 1`` degrees of freedom;
-    ``floor = sqrt(c(1 - lam))`` and ``proportional = sqrt(c·lam)/reference``.
-    It is reported and never fitted against: the F threshold profiles the noise
-    level out.
+    every ``u_i`` below it is read as ``u_floor``: a point that judges
+    nothing, such as a blank-subtracted point that is zero in every replicate,
+    is given the variance of the smallest signal the law was read on. A share
+    that makes the variance of a point that scatters zero — a share of 1 where
+    the curve is zero at such a point — is outside ``[0, 1]`` for the
+    estimate and the set. Nothing here draws a random number.
 
     No degrees of freedom are charged for the share. It comes from the scatter
     of the replicates about their own line, which under normal noise is
     independent of the mean the fit sees.
-
-    The share set is the range of shares the same scatter is consistent with,
-    read from the scatter at equal weights that the grid search computes at its
-    first node. Detrending a replicate is a fixed linear map ``I - H`` (``H`` the
-    projector on ``[1, ybar]``), so under the share ``lam`` the scatter at point
-    ``i`` is ``c·d_i(lam)`` times a chi-square on ``m - 1`` degrees of freedom,
-    ``d_i(lam) = sum_j (I - H)_ij² g_j(lam)``. With ``S`` the ``N`` points that
-    scatter and ``s_i`` their summed squared scatter, the gamma pseudo-likelihood
-    with the level ``c`` profiled out is
-
-    ``l(lam) = -(m - 1)/2 · [sum_S log d_i(lam) + N log(sum_S (s_i / d_i(lam)) / (N (m - 1)))]``
-
-    and the set is the hull of the 101 grid shares with
-    ``((n - 2)/n) · 2 (max l - l(lam)) <= chi2_1(0.99)``, together with the
-    estimate. The factor ``(n - 2)/n`` counts the scatter's dimensions: the
-    affine detrending leaves ``(m - 1)(n - 2)`` of the ``(m - 1) n``, and a
-    likelihood that treats every point's scatter as a chi-square of its own
-    counts ``n / (n - 2)`` times the evidence there is. The detrending is held
-    at equal weights because a detrending weighted by ``1/g(lam)`` passes
-    through any point that ``lam`` gives most of the weight: that point's
-    scatter then stays put while its ``g`` shrinks, and the likelihood climbs
-    without bound toward every share that gives one point most of the weight —
-    the set collapses onto such a share whatever the noise. On simulated
-    constant, proportional and mixed noise (m = 2 to 8, n = 8 to 30, lowest
-    signal 0.4 % to 30 % of the highest) the set holds the true share in 0.97
-    to 1.00 of datasets.
 
     Parameters
     ----------
     signals : np.ndarray or None
         The replicates, shape ``(m, n)``; ``None`` or one row for a single
         titration.
+    curve : np.ndarray or None
+        The signal to read the law at, shape ``(n,)``; the mean of the
+        replicates when omitted.
 
     Returns
     -------
     NoiseLaw
         Basis ``REPLICATES`` with the estimate; ``SINGLE_TITRATION`` where
         there is one signal, and ``TOO_FEW_POINTS`` where two or more
-        replicates scatter at fewer than three titration points. The last two
+        replicates cover fewer than four titration points, which leave the
+        share undetermined, or scatter at fewer than three. The last two
         give weights of one, and say so in :meth:`NoiseLaw.describe`.
+
+    Raises
+    ------
+    ValueError
+        When *curve* is not one value per titration point.
     """
     if signals is None:
         return NoiseLaw(NoiseBasis.SINGLE_TITRATION)
@@ -394,27 +426,30 @@ def noise_law(signals: np.ndarray | None) -> NoiseLaw:
     if m < MIN_REPLICATES:
         return NoiseLaw(NoiseBasis.SINGLE_TITRATION)
     too_few = NoiseLaw(NoiseBasis.TOO_FEW_POINTS, n_replicates=m)
-    if n < _MIN_SCATTER_POINTS:
+    if n < _MIN_LAW_POINTS:
         return too_few
     mean = y.mean(axis=0)
     if np.ptp(mean) == 0.0:
         return too_few
-    reference = float(np.sqrt(np.mean(mean**2)))
-    u = mean**2 / reference**2
+    signal = mean if curve is None else np.asarray(curve, dtype=float)
+    if signal.shape != (n,):
+        raise ValueError(f'The curve must hold one value per titration point ({n}); it has shape {signal.shape}.')
     scatters = _scattering_points(y)
-    if scatters.sum() < _MIN_SCATTER_POINTS:
+    reference = float(np.sqrt(np.mean(signal**2)))
+    if scatters.sum() < _MIN_SCATTER_POINTS or not reference > 0.0:
         return too_few
+    u = signal**2 / reference**2
     u_floor = float(u[scatters].min())
     relative = np.maximum(u, u_floor)
-    grid = _scatter_sums(y, relative, _SHARE_GRID)
-    found = _read_share(y, relative, scatters, refine=True, grid=grid)
-    if found is None:
+    criterion = _Criterion(y, relative, scatters)
+    values = criterion.values(_SHARE_GRID)
+    best = int(values.argmin())
+    if not np.isfinite(values[best]):
         return too_few
-    share, sums, leverage = found
-
-    dof = m - 1
-    scatter = sums[scatters] / (1.0 - leverage[scatters])
-    level = float(np.exp(np.mean(np.log(scatter / dof)) - digamma(dof / 2) + np.log(dof / 2)))
+    share = _refine(criterion, values, best)
+    level = criterion.level(share)
+    ratio = (m - 1) * (values - criterion.values(np.array([share]))[0]) / criterion.adjustment(share)
+    accepted = _SHARE_GRID[ratio <= chi2.ppf(_SHARE_SET_LEVEL, 1)]
     return NoiseLaw(
         NoiseBasis.REPLICATES,
         share=share,
@@ -423,32 +458,139 @@ def noise_law(signals: np.ndarray | None) -> NoiseLaw:
         reference=reference,
         n_replicates=m,
         u_floor=u_floor,
-        share_set=_share_set(share, grid[0][0], mean, relative, scatters, m),
+        share_set=(float(min(accepted.min(), share)), float(max(accepted.max(), share))),
     )
 
 
-def _share_set(
-    share: float, scatter: np.ndarray, mean: np.ndarray, relative: np.ndarray, scatters: np.ndarray, m: int
-) -> tuple[float, float]:
-    """The hull of the grid shares the scatter is consistent with at 99 %, and *share* (see :func:`noise_law`).
+def read_shares(signals: np.ndarray, relative: np.ndarray, scatters: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The share :func:`noise_law` reads off each of a stack of replicate sets, and whether it weights the points.
 
-    *scatter* is ``sum_r e_ri²`` at equal weights for ``m`` replicates of mean
-    *mean*. The likelihood ratio is ``(m - 1)·(A(lam) - min A)`` with
-    ``A = sum_S log d_i + N log sum_S s_i / d_i``: ``2 (max l - l)`` once the
-    constants of ``l`` cancel. A share that makes a variance zero is outside
-    the set.
+    The estimator on its grid, without the refinement, at *relative* and on
+    the points *scatters* held as given, so every set is judged on the same
+    ``u`` and points; the rule of :attr:`NoiseLaw.weighted` on the 99 % set
+    of each. The lack-of-fit bootstrap reads every drawn set of replicates
+    this way.
+
+    Parameters
+    ----------
+    signals : np.ndarray
+        A stack of replicate sets, shape ``(..., m, n)``.
+    relative : np.ndarray
+        ``max(u, u_floor)`` at every titration point, shape ``(n,)``.
+    scatters : np.ndarray
+        The points the likelihood sums over (:func:`_scattering_points` of the data).
+
+    Returns
+    -------
+    tuple[np.ndarray, np.ndarray]
+        The grid share of each set and whether its 99 % set excludes zero,
+        shape ``(...)`` each.
     """
-    n = mean.size
-    centred = mean - mean.mean()
-    kept = (np.eye(n) - 1.0 / n - np.outer(centred, centred) / (centred @ centred)) ** 2
-    g = (1.0 - _SHARE_GRID)[:, np.newaxis] + _SHARE_GRID[:, np.newaxis] * relative
-    d = (g @ kept.T)[:, scatters]
-    with np.errstate(divide='ignore', invalid='ignore'):
-        a = np.sum(np.log(d), axis=-1) + int(scatters.sum()) * np.log(np.sum(scatter[scatters] / d, axis=-1))
-    a = np.where(np.isfinite(a), a, np.inf)
-    ratio = (m - 1) * (a - a.min())
-    accepted = _SHARE_GRID[(n - 2) / n * ratio <= chi2.ppf(_SHARE_SET_LEVEL, 1)]
-    return float(min(accepted.min(), share)), float(max(accepted.max(), share))
+    y = np.asarray(signals, dtype=float)
+    criterion = _Criterion(y, relative, scatters)
+    values = criterion.values(_SHARE_GRID)
+    best = values.argmin(axis=-1)
+    share = _SHARE_GRID[best]
+    lowest = np.take_along_axis(values, best[..., np.newaxis], axis=-1)[..., 0]
+    ratio = (y.shape[-2] - 1) * (values[..., 0] - lowest) / criterion.adjustment(share)
+    return share, ratio > chi2.ppf(_SHARE_SET_LEVEL, 1)
+
+
+class _Criterion:
+    """The pseudo-likelihood of :func:`noise_law` on one replicate set or a stack of them.
+
+    Holds the equal-weight scatter ``s`` and the detrending ``P`` of every set,
+    and ``d(lam) = k + lam (q - k)`` through ``k = P²·1`` and ``q = P²·relative``,
+    which is linear in the share.
+    """
+
+    def __init__(self, signals: np.ndarray, relative: np.ndarray, scatters: np.ndarray):
+        mean = signals.mean(axis=-2)
+        n = mean.shape[-1]
+        centred = mean - mean.mean(axis=-1, keepdims=True)
+        self.detrend = (
+            np.eye(n)
+            - 1.0 / n
+            - centred[..., :, np.newaxis] * centred[..., np.newaxis, :] / np.sum(centred**2, axis=-1)[..., None, None]
+        )
+        residuals = (signals - mean[..., np.newaxis, :]) @ self.detrend
+        self.scatter = np.sum(residuals**2, axis=-2)
+        kept = self.detrend**2
+        self.k = kept.sum(axis=-1)
+        self.q = kept @ relative
+        self.relative = relative
+        self.scatters = scatters
+        self.m = signals.shape[-2]
+        # A share of one makes the variance of a point that scatters zero
+        # where the curve is zero there.
+        self.open_one = bool(np.any(relative[scatters] == 0.0))
+
+    def _d(self, shares: np.ndarray) -> np.ndarray:
+        """``d_i`` at every share, shape ``(..., len(shares), n)``."""
+        return self.k[..., np.newaxis, :] + shares[:, np.newaxis] * (self.q - self.k)[..., np.newaxis, :]
+
+    def values(self, shares: np.ndarray) -> np.ndarray:
+        """``A = sum_S log d_i + N log sum_S s_i / d_i``, ``-2 l / (m - 1)`` up to a constant; infinite where undefined."""
+        d = self._d(shares)[..., self.scatters]
+        s = self.scatter[..., np.newaxis, self.scatters]
+        with np.errstate(divide='ignore', invalid='ignore'):
+            a = np.sum(np.log(d), axis=-1) + int(self.scatters.sum()) * np.log(np.sum(s / d, axis=-1))
+        if self.open_one:
+            a = np.where(shares == 1.0, np.inf, a)
+        return np.where(np.isfinite(a), a, np.inf)
+
+    def level(self, share: float) -> float:
+        """The level ``c`` the likelihood profiles out at *share*."""
+        d = self._d(np.array([share]))[0, self.scatters]
+        return float(np.sum(self.scatter[self.scatters] / d) / (self.scatters.sum() * (self.m - 1)))
+
+    def adjustment(self, share: np.ndarray | float) -> np.ndarray | float:
+        """``mu`` of :func:`noise_law` at *share*, one per set; 1 where the scatter carries nothing on the share.
+
+        *share* is one value per set of the stack, shape ``(...)``.
+        """
+        share = np.asarray(share, dtype=float)
+        s = share[..., np.newaxis]
+        d = self.k + s * (self.q - self.k)
+        g = (1.0 - s) + s * self.relative
+        v = np.einsum('...ik,...k,...jk->...ij', self.detrend, g, self.detrend)
+        on = self.scatters
+        d, v = d[..., on], v[..., on, :][..., on]
+        rho = v**2 / (d[..., :, np.newaxis] * d[..., np.newaxis, :])
+        slope = (self.q - self.k)[..., on] / d
+        h00, h01, h11 = np.sum(slope**2, axis=-1), np.sum(slope, axis=-1), float(on.sum())
+        j00 = np.einsum('...i,...ij,...j->...', slope, rho, slope)
+        j01 = np.einsum('...i,...ij->...', slope, rho)
+        j11 = np.sum(rho, axis=(-2, -1))
+        det = h00 * h11 - h01**2
+        # (H⁻¹ J H⁻¹)_00 / (H⁻¹)_00 with H⁻¹ = [[h11, -h01], [-h01, h00]] / det.
+        with np.errstate(divide='ignore', invalid='ignore'):
+            mu = (h11**2 * j00 - 2.0 * h11 * h01 * j01 + h01**2 * j11) / (h11 * det)
+        mu = np.where((det > _SINGULAR * h00 * h11) & np.isfinite(mu) & (mu > 0.0), mu, 1.0)
+        return float(mu) if mu.ndim == 0 else mu
+
+
+def _refine(criterion: _Criterion, values: np.ndarray, best: int) -> float:
+    """The grid share *best* refined by bounded Brent between its neighbours, snapped to an end within tolerance."""
+
+    def objective(share: float) -> float:
+        return float(criterion.values(np.array([share]))[0])
+
+    refined = minimize_scalar(
+        objective,
+        bounds=(_SHARE_GRID[max(best - 1, 0)], _SHARE_GRID[min(best + 1, _SHARE_NODES - 1)]),
+        method='bounded',
+        options={'xatol': _SHARE_XATOL},
+    )
+    share = float(refined.x) if refined.fun < values[best] else float(_SHARE_GRID[best])
+    # Bounded Brent never evaluates an end of its bracket, so a maximum at 0
+    # or 1 comes back a tolerance short of it. Within that tolerance the share
+    # is the end: exactly 0, or exactly 1 where the likelihood is defined there.
+    if share < _SHARE_XATOL:
+        return 0.0
+    if share > 1.0 - _SHARE_XATOL and np.isfinite(values[-1]):
+        return 1.0
+    return share
 
 
 def _scattering_points(signals: np.ndarray) -> np.ndarray:
@@ -474,98 +616,11 @@ def _scattering_points(signals: np.ndarray) -> np.ndarray:
         One boolean per titration point.
     """
     y = np.asarray(signals, dtype=float)
-    sums, leverage = _scatter_sums(y, np.ones(y.shape[-1]), np.zeros(1))
+    residuals, leverage = _scatter(y, np.ones((1, y.shape[-1])))
     with np.errstate(divide='ignore', invalid='ignore'):
-        t = sums[0] / (1.0 - leverage[0])
+        t = np.sum(residuals[0] ** 2, axis=-2) / (1.0 - leverage[0])
     rounding = (np.finfo(float).eps * float(np.linalg.norm(y))) ** 2
     return (np.ptp(y, axis=0) > 0.0) & np.isfinite(t) & (t > rounding)
-
-
-def _read_share(
-    signals: np.ndarray,
-    relative: np.ndarray,
-    scatters: np.ndarray,
-    *,
-    refine: bool,
-    grid: tuple[np.ndarray, np.ndarray] | None = None,
-) -> tuple[float | np.ndarray, np.ndarray, np.ndarray] | None:
-    """The share that makes the whitened scatter flattest, with the scatter it leaves.
-
-    The estimator of :func:`noise_law`, on one set of replicates or on a stack
-    of them: ``J`` (see there) on ``linspace(0, 1, 101)``, and with *refine*
-    the bounded Brent refinement between the best node's neighbours and the
-    snap to an end. *relative* and *scatters* are held as given, so every set
-    in a stack is judged on the same points and the same ``u``.
-
-    Parameters
-    ----------
-    signals : np.ndarray
-        Replicates, shape ``(m, n)``, or a stack of them, shape ``(..., m, n)``
-        (grid only).
-    relative : np.ndarray
-        ``max(u, u_floor)`` at every titration point, shape ``(n,)``.
-    scatters : np.ndarray
-        The points ``J`` sums over (:func:`_scattering_points`).
-    refine : bool
-        Refine the best node by bounded Brent; one set of replicates only.
-    grid : tuple[np.ndarray, np.ndarray] or None
-        The scatter of :func:`_scatter_sums` on the share grid, where the
-        caller has it already; computed here when omitted.
-
-    Returns
-    -------
-    tuple or None
-        The share, shape ``(...)``, and at it the sum over the replicates of
-        each point's squared whitened scatter, ``sum_r e_ri²``, and the
-        leverages, shape ``(..., n)`` each. ``None`` where ``J`` is infinite at
-        every node of a refined search.
-    """
-    sums, leverage = _scatter_sums(signals, relative, _SHARE_GRID) if grid is None else grid
-    values = _flatness(sums, leverage, scatters)
-    best = values.argmin(axis=-1)
-    if not refine:
-        pick = best[..., np.newaxis, np.newaxis]
-        return (
-            _SHARE_GRID[best],
-            np.take_along_axis(sums, pick, axis=-2)[..., 0, :],
-            np.take_along_axis(leverage, pick, axis=-2)[..., 0, :],
-        )
-    best = int(best)
-    if not np.isfinite(values[best]):
-        return None
-
-    def objective(share: float) -> float:
-        return float(_flatness(*_scatter_sums(signals, relative, np.array([share])), scatters)[0])
-
-    refined = minimize_scalar(
-        objective,
-        bounds=(_SHARE_GRID[max(best - 1, 0)], _SHARE_GRID[min(best + 1, _SHARE_NODES - 1)]),
-        method='bounded',
-        options={'xatol': _SHARE_XATOL},
-    )
-    share = float(refined.x) if refined.fun < values[best] else float(_SHARE_GRID[best])
-    # Bounded Brent never evaluates an end of its bracket, so a minimum at 0 or
-    # 1 comes back a tolerance short of it. Within that tolerance the share is
-    # the end: exactly 0, where the weights are exactly one, or exactly 1 where
-    # J is finite there.
-    if share < _SHARE_XATOL:
-        share = 0.0
-    elif share > 1.0 - _SHARE_XATOL and np.isfinite(values[-1]):
-        share = 1.0
-    sums, leverage = _scatter_sums(signals, relative, np.array([share]))
-    return share, sums[0], leverage[0]
-
-
-def _scatter_sums(signals: np.ndarray, relative: np.ndarray, shares: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """``sum_r e_ri²`` and the leverages of :func:`replicate_scatter`, at the weights ``1/g(share)`` of every share.
-
-    Returns arrays of shape ``(..., len(shares), n)``; a share that makes a
-    variance zero gives NaN.
-    """
-    g = (1.0 - shares)[:, np.newaxis] + shares[:, np.newaxis] * relative
-    with np.errstate(divide='ignore'):
-        residuals, leverage = _scatter(signals, 1.0 / g)
-    return np.sum(residuals**2, axis=-2), leverage
 
 
 def _scatter(signals: np.ndarray, weights: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -609,11 +664,3 @@ def _scatter(signals: np.ndarray, weights: np.ndarray) -> tuple[np.ndarray, np.n
             - np.sum(whitened * second[..., np.newaxis, :], axis=-1, keepdims=True) * second[..., np.newaxis, :]
         )
     return residuals, first**2 + second**2
-
-
-def _flatness(sums: np.ndarray, leverage: np.ndarray, scatters: np.ndarray) -> np.ndarray:
-    """``J`` of :func:`noise_law` over the last-but-one axis; infinite where it is not finite."""
-    with np.errstate(divide='ignore', invalid='ignore'):
-        logs = np.log(sums[..., scatters] / (1.0 - leverage[..., scatters]))
-        values = np.sum((logs - logs.mean(axis=-1, keepdims=True)) ** 2, axis=-1)
-    return np.where(np.isfinite(values), values, np.inf)

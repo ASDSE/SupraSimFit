@@ -895,7 +895,8 @@ def noise_stat(law) -> tuple[str, str, str]:
 
     ``0.6 % + 80 a.u.`` — the proportional part and the constant floor of one replicate's
     noise — from replicate scatter; a constant law reads its floor alone (``80 a.u.``) and a
-    proportional one its percentage. Where no law could be read the value says so, the note
+    proportional one its percentage. The note says whether the law weights the points
+    (:attr:`~core.pipeline.noise.NoiseLaw.weighted`). Where no law could be read the value says so, the note
     says why, and the tooltip is :meth:`~core.pipeline.noise.NoiseLaw.describe`.
     """
     from core.pipeline.noise import NoiseBasis
@@ -909,7 +910,7 @@ def noise_stat(law) -> tuple[str, str, str]:
     floor = f'{fmt_sci(law.floor, 2)} {fmt_unit_pretty("au")}'
     percent = f'{100.0 * law.proportional:.1f} %'
     value = {0.0: floor, 1.0: percent}.get(law.share, f'{percent} + {floor}')
-    return value, 'from replicate scatter', tooltip
+    return value, 'weights the points' if law.weighted else 'points weighted equally', tooltip
 
 
 def _replica_name(replica_id: str | None, order: Sequence[str] | None) -> str:
