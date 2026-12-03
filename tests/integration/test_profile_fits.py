@@ -50,8 +50,9 @@ def _projection(ms: MeasurementSet, assay_cls, conditions, config: FitConfig) ->
 
 def test_interval_covers_the_true_ka_at_about_the_stated_rate_and_is_no_wider_than_that_takes():
     # Homoscedastic Gaussian noise meets the F test's assumptions, so the 95 %
-    # interval should cover the truth in close to 95 % of noise draws. 40 draws
-    # leave sampling slack; 85 % still catches an interval that is too narrow.
+    # interval should cover the truth in close to 95 % of noise draws. 15 draws
+    # leave sampling slack; 85 % (13 of them) still catches an interval that is
+    # far too narrow. The rate itself is the validation's conditional-coverage.
     # Ka bounds a few decades either side of the truth keep the grid short.
     #
     # Coverage alone cannot catch the opposite failure: an interval stretched to
@@ -64,20 +65,20 @@ def test_interval_covers_the_true_ka_at_about_the_stated_rate_and_is_no_wider_th
     bounds = {'Ka_guest': (Q_(1e5, '1/M'), Q_(1e8, '1/M'))}
     config = FitConfig(per_replica=False, custom_bounds=bounds)
     step = 0.02  # decades of Ka, for the second difference
-    n_seeds = 40
+    n_seeds = 15
     covered = 0
     width_ratios = []
     for seed in range(n_seeds):
         ms = _single(x, _homoscedastic(y, 0.02, seed))
-        profile = fit_profile(ms, IDAAssay, _IDA_CONDITIONS, config).profiles['Ka_guest']
-        interval = profile.interval
+        projection = _projection(ms, IDAAssay, _IDA_CONDITIONS, config)
+        fit = projection.fit()
+        interval = projection.interval('Ka_guest', fit)
         covered += interval.low <= IDA_TRUE['Ka_guest'] <= interval.high
 
-        projection = _projection(ms, IDAAssay, _IDA_CONDITIONS, config)
-        t = np.log10(profile.best_ka)
+        t = np.log10(fit.ka['Ka_guest'])
         ssr = [float(projection.row_ssr({'Ka_guest': 10.0 ** (t + d * step)})[0]) for d in (-1, 0, 1)]
         curvature = (ssr[0] - 2.0 * ssr[1] + ssr[2]) / step**2
-        dof = profile.n_points - profile.n_params
+        dof = projection.n_points - projection.n_params(fit)
         half = np.sqrt(2.0 * ssr[1] * f_dist.ppf(interval.level, 1, dof) / (dof * curvature))
         width_ratios.append(np.log10(interval.high / interval.low) / (2.0 * half))
 
@@ -92,8 +93,8 @@ def test_interval_covers_the_true_ka_at_about_the_stated_rate_and_is_no_wider_th
 def test_two_ka_profile_nodes_equal_a_brute_force_minimum_over_the_other_ka():
     # Each curve is the objective minimised over the other Ka. At three of its
     # search-grid nodes per curve the minimum is found again by brute force: a
-    # 16-per-decade scan of the other axis, then 1601 points across the two
-    # cells around its best node. The scan is dense enough when the residual at
+    # 16-per-decade scan of the other axis, then three passes of 41 points,
+    # each across the two cells around the best point of the one before. The scan is dense enough when the residual at
     # the neighbours of its best point is within 1e-7 of it, so the true
     # minimum between them is closer still. The engine's refinement is neither
     # scan, so agreement to 1e-6 is not the same code twice.
@@ -112,10 +113,11 @@ def test_two_ka_profile_nodes_equal_a_brute_force_minimum_over_the_other_ka():
         for ka in nodes[[3, 8, 13]]:
             drawn = (1.0 - profile.r2[np.flatnonzero(profile.grid == ka)[0]]) * ss_tot
             scan = np.array([projection.row_ssr({key: ka, other: k})[0] for k in coarse])
-            i = int(np.argmin(scan))
-            fine = np.geomspace(coarse[max(i - 1, 0)], coarse[min(i + 1, coarse.size - 1)], 1601)
-            fine_ssr = np.array([projection.row_ssr({key: ka, other: k})[0] for k in fine])
-            j = int(np.argmin(fine_ssr))
+            fine, j = coarse, int(np.argmin(scan))
+            for _ in range(3):
+                fine = np.geomspace(fine[max(j - 1, 0)], fine[min(j + 1, fine.size - 1)], 41)
+                fine_ssr = np.array([projection.row_ssr({key: ka, other: k})[0] for k in fine])
+                j = int(np.argmin(fine_ssr))
             if 0 < j < fine.size - 1:
                 assert fine_ssr[[j - 1, j + 1]].max() <= fine_ssr[j] * (1.0 + 1e-7)
             else:

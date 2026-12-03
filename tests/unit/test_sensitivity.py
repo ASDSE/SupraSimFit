@@ -11,8 +11,6 @@ implementation:
   whole run repeat, and a run given no seed draws and reports one that repeats it;
 - the heatmap axes perturb the inputs they name, and its centre cell (0 %, 0 %)
   is the baseline fit itself;
-- a model with two binding constants is analysed like any other, reporting a
-  surface per binding constant;
 - ``estimated_fit_count`` matches the driver's actual per-mode workload, and
   ``estimated_model_solves`` sizes it by the Ka box the fits search;
 - invalid configs fail fast with ``ValueError``, in words that name inputs the
@@ -47,7 +45,8 @@ one deterministic projected fit, so the many-fit loops stay fast. Runs that fit
 for real accept a design of a few scrambles of two rows each, so they stay
 small; the accepted sizes themselves are tested with the module's own values.
 Runs that need real worker processes live in
-``tests/integration/test_sensitivity_workers.py``.
+``tests/integration/test_sensitivity_workers.py`` and ``tests/integration/test_sensitivity_pool.py``,
+and the run of a model with two binding constants in ``tests/integration/test_sensitivity_refit.py``.
 """
 
 import ast
@@ -67,7 +66,6 @@ import core.pipeline.sensitivity as sens
 from core.assays.dba import DBAAssay
 from core.assays.dye_alone import DyeAloneAssay
 from core.assays.gda import GDAAssay
-from core.assays.hg2 import HG2Assay
 from core.assays.ida import IDAAssay
 from core.assays.registry import ASSAY_REGISTRY, AssayType
 from core.data_processing.measurement_set import MeasurementSet
@@ -108,13 +106,10 @@ from tests.conftest import (
     DBA_TRUE,
     GDA_IDA_RECOVERY_BOUNDS,
     GDA_TRUE,
-    HG2_RECOVERY_BOUNDS,
-    HG2_TRUE,
     IDA_TRUE,
     _make_dba_data,
     _make_dye_alone_data,
     _make_gda_data,
-    _make_hg2_data,
     _make_ida_data,
 )
 
@@ -123,12 +118,17 @@ _BLOCKS = sens._SOBOL_BLOCKS
 _N = 2048
 
 
+# A Ka box of six decades around the IDA truth (2e6): every fit of a run searches it, at a
+# fraction of the cost of the default twenty decades.
+_IDA_NEAR_BOUNDS = {**GDA_IDA_RECOVERY_BOUNDS, 'Ka_guest': (Q_(1e3, '1/M'), Q_(1e9, '1/M'))}
+
+
 @pytest.fixture
 def ida_setup():
     """(ms, assay_cls, conditions, fit_config) for a clean IDA sensitivity run."""
     x, y = _make_ida_data(IDA_TRUE, n_points=_N_POINTS)
     ms = MeasurementSet(concentrations=x, signals=y.reshape(1, -1), replica_ids=('r0',))
-    return ms, IDAAssay, dict(_IDA_CONDITIONS), FitConfig(custom_bounds=GDA_IDA_RECOVERY_BOUNDS)
+    return ms, IDAAssay, dict(_IDA_CONDITIONS), FitConfig(custom_bounds=_IDA_NEAR_BOUNDS)
 
 
 _IDA_CONDITIONS = {
@@ -612,59 +612,6 @@ def test_a_range_axis_reaches_zero_whatever_its_span():
 
 
 # ---------------------------------------------------------------------------
-# Two binding constants
-# ---------------------------------------------------------------------------
-
-
-def _hg2_setup():
-    """(ms, assay_cls, conditions, fit_config) for the stepwise 1:2 model on a narrow Ka box.
-
-    Both stepwise constants are searched over two decades around the truth,
-    which keeps a two-dimensional search small enough for the fast layer; the
-    engine itself is tested over the whole default box.
-    """
-    x, y = _make_hg2_data(HG2_TRUE, n_points=_N_POINTS)
-    ms = MeasurementSet(concentrations=x, signals=y.reshape(1, -1), replica_ids=('r0',))
-    bounds = {
-        **HG2_RECOVERY_BOUNDS,
-        'Ka_HG': (Q_(1e5, '1/M'), Q_(1e7, '1/M')),
-        'Ka_HG2': (Q_(1e4, '1/M'), Q_(1e6, '1/M')),
-    }
-    return ms, HG2Assay, {'h0': Q_(HG2_TRUE['h0'], 'M')}, FitConfig(custom_bounds=bounds)
-
-
-def test_a_model_with_two_binding_constants_is_analysed_like_any_other():
-    """A 1:2 model gets a surface per binding constant, every cell fitted, and repeats exactly.
-
-    Two binding constants mean a two-dimensional search for every cell rather
-    than a one-dimensional one; the search is deterministic all the same, so the
-    spread the run reports is still the inputs' own.
-    """
-    setup = _hg2_setup()
-    cfg = SensitivityConfig(
-        mode=SensitivityMode.HEATMAP,
-        n_samples=1,
-        errors=ErrorModel(specs={'h0': InputSpec.sigma_pct(5.0), TITRANT: InputSpec.sigma_pct(5.0)}),
-        seed=4,
-        x_key='h0',
-        y_key=TITRANT,
-        n_steps=3,
-    )
-
-    result = _run(setup, cfg)
-    again = _run(setup, cfg)
-
-    assert set(result.ka_grid) == {'Ka_HG', 'Ka_HG2'}
-    for key, grid in result.ka_grid.items():
-        assert grid.shape == (3, 3)
-        assert np.all(np.isfinite(grid))
-        np.testing.assert_array_equal(grid, again.ka_grid[key])
-    assert (result.n_success, result.n_total) == (9, 9)
-    assert result.ka_grid['Ka_HG'][1, 1] == result.baseline_ka['Ka_HG']
-    assert result.ka_grid['Ka_HG2'][1, 1] == result.baseline_ka['Ka_HG2']
-
-
-# ---------------------------------------------------------------------------
 # Sizing a run — fits and the model solves they cost
 # ---------------------------------------------------------------------------
 
@@ -915,13 +862,11 @@ def _cost_config() -> SensitivityConfig:
     )
 
 
-@pytest.mark.parametrize('max_workers', [1, 2], ids=['serial', 'parallel'])
-def test_estimated_fit_count_matches_the_fits_actually_run(ida_setup, max_workers):
-    """The advertised fit count matches the fits the run completes.
+def test_estimated_fit_count_matches_the_fits_actually_run(ida_setup):
+    """The advertised fit count matches the fits the run completes, counted from its progress reports.
 
-    Counted from the progress reports, which the run makes in this process for
-    every finished fit, whether the fit ran here or in a worker. That makes the
-    count valid for the parallel dispatch as well as the serial one.
+    The run reports every finished fit in this process, wherever it ran, so the
+    count holds for the worker pool as well (``tests/integration/test_sensitivity_pool.py``).
     """
     ms, assay_cls, conditions, fit_config = ida_setup
     cfg = _cost_config()
@@ -934,7 +879,7 @@ def test_estimated_fit_count_matches_the_fits_actually_run(ida_setup, max_worker
         fit_config,
         cfg,
         progress=lambda done, total: reports.append((done, total)),
-        max_workers=max_workers,
+        max_workers=1,
     )
 
     expected = estimated_fit_count(cfg, len(perturbable_inputs(conditions))) + 1  # perturbations + the baseline
@@ -1308,50 +1253,6 @@ def test_the_thread_cap_is_lifted_from_this_process_again(monkeypatch):
     assert inside['MKL_NUM_THREADS'] == '4'  # a choice already made is left alone
     assert os.environ.get('OMP_NUM_THREADS') is None
     assert os.environ.get('MKL_NUM_THREADS') == '4'
-
-
-def _assert_identical(a, b) -> None:
-    """Every reported number of two SOBOL results is bit-identical."""
-    for field in ('sobol_s1', 'sobol_st', 'sobol_s1_ci', 'sobol_st_ci'):
-        assert getattr(a, field) == getattr(b, field), field
-    assert a.sample_offsets_pct.keys() == b.sample_offsets_pct.keys()
-    for key in a.sample_offsets_pct:
-        assert np.array_equal(a.sample_offsets_pct[key], b.sample_offsets_pct[key])
-    assert np.array_equal(a.sample_ka['Ka_guest'], b.sample_ka['Ka_guest'], equal_nan=True)
-    assert np.array_equal(a.sample_r2, b.sample_r2, equal_nan=True)
-    assert (a.n_success, a.n_total) == (b.n_success, b.n_total)
-    assert a.sample_params.keys() == b.sample_params.keys()
-    for key in a.sample_params:
-        assert np.array_equal(a.sample_params[key], b.sample_params[key], equal_nan=True)
-    assert a.degenerate_keys == b.degenerate_keys
-    assert a.sobol_rows_left_out == b.sobol_rows_left_out
-    assert a.baseline_fit.parameters == b.baseline_fit.parameters
-    assert a.baseline_fit.r_squared == b.baseline_fit.r_squared
-
-
-def test_parallel_and_serial_produce_the_same_answer(ida_setup, monkeypatch):
-    """Spreading the fits over processes must not change the result.
-
-    A perturbation has one fit, so the outcome cannot depend on which worker
-    happened to run it or in what order the results came back. Twenty-four
-    perturbations clear the minimum batch size, so the worker pool really runs,
-    and four scrambles give every index a finite interval to compare.
-    """
-    _use_small_design(monkeypatch, 4)
-    ms, assay_cls, conditions, fit_config = ida_setup
-    cfg = SensitivityConfig(
-        mode=SensitivityMode.SOBOL,
-        n_samples=8,
-        errors=ErrorModel(specs={TITRANT: InputSpec.sigma_pct(5.0)}),
-        seed=21,
-    )
-    assert estimated_fit_count(cfg, 4) >= sens._PARALLEL_MIN_JOBS
-
-    serial = run_sensitivity(ms, assay_cls, conditions, fit_config, cfg, max_workers=1)
-    parallel = run_sensitivity(ms, assay_cls, conditions, fit_config, cfg, max_workers=2)
-
-    assert np.all(np.isfinite(list(serial.sobol_s1_ci['Ka_guest'][TITRANT])))
-    _assert_identical(serial, parallel)
 
 
 def test_entry_point_calls_freeze_support_before_importing_the_interface():

@@ -159,6 +159,13 @@ H2G_RECOVERY_BOUNDS = {
     'I_H2G': (Q_(4e6, 'au/M'), Q_(6e6, 'au/M')),
 }
 
+# The same bounds with a Ka box of six decades around the stepwise truths (1e6 and 2e5):
+# a two-Ka search over it costs a fraction of one over the default twenty decades, whose
+# recovery is the subject of tests/integration/test_varpro_recovery.py alone.
+_KA_NEAR = (Q_(1e3, '1/M'), Q_(1e9, '1/M'))
+HG2_NEAR_BOUNDS = {**HG2_RECOVERY_BOUNDS, 'Ka_HG': _KA_NEAR, 'Ka_HG2': _KA_NEAR}
+H2G_NEAR_BOUNDS = {**H2G_RECOVERY_BOUNDS, 'Ka_HG': _KA_NEAR, 'Ka_H2G': _KA_NEAR}
+
 
 # ---------------------------------------------------------------------------
 # Synthetic data generators

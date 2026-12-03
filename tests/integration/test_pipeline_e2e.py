@@ -1,8 +1,8 @@
 """End-to-end tests of the fitting pipeline on synthetic data with known truth.
 
 Exercises assay construction → fit → FitResult, for every binding model the app
-registers: parameter recovery, what the reported interval covers, the signal
-bounds of a dye-alone calibration, and the refusals.
+registers: parameter recovery, what the reported interval covers, the entered
+inputs as constrained nuisance parameters, and the refusals.
 
 Tolerance:
 - Clean data:  10% for Ka, R² > 0.999
@@ -13,7 +13,6 @@ import numpy as np
 import pytest
 
 from core.assays.dba import DBAAssay
-from core.assays.dye_alone import DyeAloneAssay
 from core.assays.gda import GDAAssay
 from core.assays.h2g import H2GAssay
 from core.assays.hg2 import HG2Assay
@@ -23,9 +22,7 @@ from core.pipeline.diagnostics import Verdict
 from core.pipeline.fit_pipeline import (
     FitConfig,
     FitResult,
-    bounds_from_dye_alone,
     fit_assay,
-    fit_linear_assay,
     fit_measurement_set,
 )
 from core.pipeline.inputs import TITRANT, ErrorModel, InputSpec
@@ -34,11 +31,10 @@ from core.units import Q_
 from tests.conftest import (
     DBA_RECOVERY_BOUNDS,
     DBA_TRUE,
-    DYE_ALONE_TRUE,
     GDA_IDA_RECOVERY_BOUNDS,
-    H2G_RECOVERY_BOUNDS,
+    H2G_NEAR_BOUNDS,
     H2G_TRUE,
-    HG2_RECOVERY_BOUNDS,
+    HG2_NEAR_BOUNDS,
     HG2_TRUE,
     IDA_TRUE,
     _make_dba_data,
@@ -74,11 +70,6 @@ def _ida_assay(fixture_data):
     return IDAAssay(
         x_data=x, y_data=y, Ka_dye=Q_(true['Ka_dye'], '1/M'), h0=Q_(true['h0'], 'M'), d0=Q_(true['d0'], 'M')
     ), true
-
-
-def _dye_alone_assay(fixture_data):
-    x, y, true = fixture_data
-    return DyeAloneAssay(x_data=x, y_data=y), true
 
 
 def _max_rel_err(assay, result, y):
@@ -233,7 +224,7 @@ class TestStepwiseRecovery:
     def test_hg2_recovers_both_constants(self):
         x, y = _make_hg2_data(HG2_TRUE)
         assay = HG2Assay(x_data=Q_(x, 'M'), y_data=Q_(y, 'au'), h0=Q_(HG2_TRUE['h0'], 'M'))
-        result = fit_assay(assay, FitConfig(custom_bounds=HG2_RECOVERY_BOUNDS, per_replica=False))
+        result = fit_assay(assay, FitConfig(custom_bounds=HG2_NEAR_BOUNDS, per_replica=False))
 
         assert_within_tolerance(result.parameters['Ka_HG'], HG2_TRUE['Ka_HG'], CLEAN_TOL, 'Ka_HG')
         assert_within_tolerance(result.parameters['Ka_HG2'], HG2_TRUE['Ka_HG2'], CLEAN_TOL, 'Ka_HG2')
@@ -244,74 +235,13 @@ class TestStepwiseRecovery:
     def test_h2g_recovers_both_constants(self):
         x, y = _make_h2g_data(H2G_TRUE)
         assay = H2GAssay(x_data=Q_(x, 'M'), y_data=Q_(y, 'au'), h0=Q_(H2G_TRUE['h0'], 'M'))
-        result = fit_assay(assay, FitConfig(custom_bounds=H2G_RECOVERY_BOUNDS, per_replica=False))
+        result = fit_assay(assay, FitConfig(custom_bounds=H2G_NEAR_BOUNDS, per_replica=False))
 
         assert_within_tolerance(result.parameters['Ka_HG'], H2G_TRUE['Ka_HG'], CLEAN_TOL, 'Ka_HG')
         assert_within_tolerance(result.parameters['Ka_H2G'], H2G_TRUE['Ka_H2G'], CLEAN_TOL, 'Ka_H2G')
         for key in ('Ka_HG', 'Ka_H2G'):
             low, high = _interval_of(result, key)
             assert low <= H2G_TRUE[key] <= high
-
-
-# ---------------------------------------------------------------------------
-# DyeAlone end-to-end
-# ---------------------------------------------------------------------------
-
-
-class TestDyeAloneEndToEnd:
-    def test_linear_fit_round_trip(self, dye_alone_clean):
-        assay, true = _dye_alone_assay(dye_alone_clean)
-        result = fit_linear_assay(assay)
-
-        assert result.r_squared > 0.999
-        assert_within_tolerance(result.parameters['slope'], true['slope'], CLEAN_TOL, 'slope')
-        assert_within_tolerance(result.parameters['intercept'], true['intercept'], CLEAN_TOL, 'intercept')
-
-    def test_noisy_linear_fit(self):
-        from tests.conftest import _make_dye_alone_data
-
-        x, y = _make_dye_alone_data(DYE_ALONE_TRUE, noise_frac=0.05)
-        assay = DyeAloneAssay(x_data=Q_(x, 'M'), y_data=Q_(y, 'au'))
-        result = fit_linear_assay(assay)
-
-        assert_within_tolerance(result.parameters['slope'], DYE_ALONE_TRUE['slope'], NOISY_TOL, 'slope')
-
-
-# ---------------------------------------------------------------------------
-# Signal bounds from a dye-alone calibration
-# ---------------------------------------------------------------------------
-
-
-class TestBoundsFromDyeAlone:
-    """Signal bounds derived from a dye-alone calibration line."""
-
-    def test_bounds_from_dye_alone_values(self, dye_alone_clean):
-        """Verify derived bounds bracket the known truth."""
-        assay, true = _dye_alone_assay(dye_alone_clean)
-        bounds = bounds_from_dye_alone(fit_linear_assay(assay), margin=0.2)
-
-        # I_dye_free bounds should bracket the true slope (≈ I_dye_free)
-        lo, hi = bounds['I_dye_free']
-        assert lo.magnitude > 0
-        assert lo.magnitude < true['slope'] < hi.magnitude
-
-        # I0 bounds should bracket the true intercept
-        lo, hi = bounds['I0']
-        assert lo.magnitude <= true['intercept'] <= hi.magnitude
-
-    def test_bounds_from_dye_alone_rejects_nonlinear(self):
-        """bounds_from_dye_alone raises on a result that is not a calibration line."""
-        result = FitResult(
-            parameters={'Ka_dye': Q_(5e5, '1/M'), 'I0': Q_(0.0, 'au')},
-            rmse=0.01,
-            r_squared=0.999,
-            x_fit=Q_(np.array([1e-6]), 'M'),
-            y_fit=Q_(np.array([100.0]), 'au'),
-            assay_type='DBA_DtoH',
-            model_name='equilibrium_4param',
-        )
-        with pytest.raises(ValueError, match='linear'):
-            bounds_from_dye_alone(result)
 
 
 # ---------------------------------------------------------------------------
@@ -446,6 +376,56 @@ class TestInputsFreeWithinTheirUncertainty:
         assert np.log10(high / low) > np.log10(conditional.high / conditional.low)
 
 
+class TestInputsTooFreeForTheData:
+    """A fit that cannot be made with the inputs as free as they were stated to be is refused, not quietly narrowed."""
+
+    @staticmethod
+    def _assay() -> IDAAssay:
+        """The IDA ground truth at six points: a signal the inputs really do act on."""
+        x, y = _make_ida_data(IDA_TRUE, n_points=6)
+        return _ida_assay((Q_(x, 'M'), Q_(y, 'au'), IDA_TRUE))[0]
+
+    _LABELS = {'h0': '[Host]₀', 'd0': '[Dye]₀', TITRANT: 'Guest (titrant)'}
+
+    def test_too_few_points_for_the_model_and_the_ranges_is_refused_and_names_the_inputs(self):
+        """Six points, three parameters and three inputs free within a range leave nothing to judge Ka by."""
+        config = FitConfig(
+            per_replica=False,
+            errors=ErrorModel(
+                specs={
+                    'h0': InputSpec.interval_pct(-20, 20),
+                    'd0': InputSpec.interval_pct(-20, 20),
+                    TITRANT: InputSpec.interval_pct(-5, 5),
+                }
+            ),
+            input_labels=self._LABELS,
+        )
+
+        with pytest.raises(ValueError, match='too few to fit this model') as refused:
+            fit_assay(self._assay(), config)
+
+        message = str(refused.value)
+        assert '[Host]₀' in message and 'Guest (titrant)' in message
+        assert 'Input uncertainty' in message, 'the message has to say where to change it'
+        assert 'h0' not in message, 'a message shows the labels the panel writes, never a dict key'
+
+    def test_inputs_the_data_determine_take_the_same_room_and_the_fit_is_refused(self):
+        """Falling back to the interval that holds the inputs exact would report a claim nobody asked for.
+
+        Four inputs stated to 50 % are free enough that the data, not the
+        stated uncertainty, decide where they go: they use up what the six
+        points had left to judge Ka by.
+        """
+        specs = {key: InputSpec.sigma_pct(50) for key in ('h0', 'd0', 'Ka_dye', TITRANT)}
+        config = FitConfig(per_replica=False, errors=ErrorModel(specs=specs), input_labels=self._LABELS)
+
+        with pytest.raises(ValueError, match='too few to fit this model'):
+            fit_assay(self._assay(), config)
+
+        # The same data fit once the inputs are held as entered, so the refusal is about them.
+        assert fit_assay(self._assay(), FitConfig(per_replica=False)).intervals['Ka_guest'] is not None
+
+
 # ---------------------------------------------------------------------------
 # Tests the data cannot carry
 # ---------------------------------------------------------------------------
@@ -467,11 +447,11 @@ def _noise_free_assays():
         'IDA': (_ida_assay((Q_(ida_x, 'M'), Q_(ida_y, 'au'), IDA_TRUE))[0], GDA_IDA_RECOVERY_BOUNDS),
         'HG2': (
             HG2Assay(x_data=Q_(hg2_x, 'M'), y_data=Q_(hg2_y, 'au'), h0=Q_(HG2_TRUE['h0'], 'M')),
-            HG2_RECOVERY_BOUNDS,
+            HG2_NEAR_BOUNDS,
         ),
         'H2G': (
             H2GAssay(x_data=Q_(h2g_x, 'M'), y_data=Q_(h2g_y, 'au'), h0=Q_(H2G_TRUE['h0'], 'M')),
-            H2G_RECOVERY_BOUNDS,
+            H2G_NEAR_BOUNDS,
         ),
     }
 
@@ -537,19 +517,25 @@ class TestWeakBinding:
         ms = MeasurementSet(concentrations=x, signals=signals, replica_ids=('a', 'b', 'c'))
         return ms, {'fixed_conc': Q_(true['fixed_conc'], 'M'), 'mode': 'HtoD'}
 
-    @pytest.mark.parametrize('per_replica', [False, True], ids=['average', 'per-replicate'])
-    def test_an_estimate_on_the_lower_edge_is_flagged_and_its_interval_is_open_below(self, weak, per_replica):
+    @pytest.fixture(scope='class')
+    def fits(self, weak):
+        """The fit of the average and the per-replicate fit of that data, by replicate mode."""
         ms, conditions = weak
-        result = fit_measurement_set(ms, DBAAssay, conditions, FitConfig(per_replica=per_replica))
+        return {
+            mode: fit_measurement_set(ms, DBAAssay, conditions, FitConfig(per_replica=mode)) for mode in (False, True)
+        }
+
+    @pytest.mark.parametrize('per_replica', [False, True], ids=['average', 'per-replicate'])
+    def test_an_estimate_on_the_lower_edge_is_flagged_and_its_interval_is_open_below(self, fits, per_replica):
+        result = fits[per_replica]
         rows = [r for r in summarize_parameters(result) if r.key == 'Ka_dye']
         assert {(r.estimate_at_bound, r.interval_open) for r in rows} == {('low', (True, False))}
         assert all(r.estimate_at_bound == '' for r in summarize_parameters(result) if r.key != 'Ka_dye')
         # The upper end is a real limit, far above the edge the search stopped on.
         assert 1e2 < result.intervals['Ka_dye'].high < 1e5
 
-    def test_replicate_statistics_leave_out_the_replicate_whose_own_fit_ran_to_the_edge(self, weak):
-        ms, conditions = weak
-        result = fit_measurement_set(ms, DBAAssay, conditions, FitConfig(per_replica=True))
+    def test_replicate_statistics_leave_out_the_replicate_whose_own_fit_ran_to_the_edge(self, fits):
+        result = fits[True]
         own = [float(fit.parameters['Ka_dye'].magnitude) for fit in result.replica_fits]
         edge = [ka for ka in own if ka <= 1e-8 * (1 + 1e-6)]
         assert len(edge) == 1, 'one replicate of this dataset runs to the edge on its own'

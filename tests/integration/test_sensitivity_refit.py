@@ -11,22 +11,28 @@ against is ``test_homogeneity.py``):
   perturbed inputs reports at the point weights the baseline fit ran with, so
   the Estimate in the report and the spread around it come from one objective;
 - a replicate the baseline fit left out is out of every perturbed fit too, so
-  every sample describes the same measurements.
+  every sample describes the same measurements;
+- a model with two binding constants gets a surface per constant, each cell a
+  two-dimensional search that repeats exactly.
 """
 
 import numpy as np
 import pytest
 
+from core.assays.hg2 import HG2Assay
 from core.assays.ida import IDAAssay
 from core.data_processing.measurement_set import MeasurementSet
 from core.pipeline.fit_pipeline import FitConfig, _resolve_bounds, fit_measurement_set, fit_view
-from core.pipeline.inputs import ErrorModel, InputSpec
+from core.pipeline.inputs import TITRANT, ErrorModel, InputSpec
 from core.pipeline.sensitivity import SensitivityConfig, SensitivityMode, run_sensitivity
 from core.pipeline.varpro import Projection
 from core.units import Q_
 from tests.conftest import (
     GDA_IDA_RECOVERY_BOUNDS,
+    HG2_RECOVERY_BOUNDS,
+    HG2_TRUE,
     IDA_TRUE,
+    _make_hg2_data,
     _make_ida_data,
 )
 
@@ -127,3 +133,57 @@ def test_a_replicate_the_baseline_left_out_enters_no_perturbed_fit():
 
     assert list(result.baseline_fit.metadata['replica_failures']) == ['r3']
     np.testing.assert_array_equal(result.ka_grid['Ka_guest'], without.ka_grid['Ka_guest'])
+
+
+# ---------------------------------------------------------------------------
+# Two binding constants
+# ---------------------------------------------------------------------------
+
+
+def _hg2_setup():
+    """(ms, assay_cls, conditions, fit_config) for the stepwise 1:2 model on a narrow Ka box.
+
+    Both stepwise constants are searched over two decades around the truth,
+    which keeps each two-dimensional search short; the engine itself is tested
+    over the whole default box.
+    """
+    x, y = _make_hg2_data(HG2_TRUE, n_points=_N_POINTS)
+    ms = MeasurementSet(concentrations=x, signals=y.reshape(1, -1), replica_ids=('r0',))
+    bounds = {
+        **HG2_RECOVERY_BOUNDS,
+        'Ka_HG': (Q_(1e5, '1/M'), Q_(1e7, '1/M')),
+        'Ka_HG2': (Q_(1e4, '1/M'), Q_(1e6, '1/M')),
+    }
+    return ms, HG2Assay, {'h0': Q_(HG2_TRUE['h0'], 'M')}, FitConfig(custom_bounds=bounds)
+
+
+def test_a_model_with_two_binding_constants_is_analysed_like_any_other():
+    """A 1:2 model gets a surface per binding constant, every cell fitted, and repeats exactly.
+
+    Two binding constants mean a two-dimensional search for every cell rather
+    than a one-dimensional one; the search is deterministic all the same, so the
+    spread the run reports is still the inputs' own.
+    """
+    setup = _hg2_setup()
+    cfg = SensitivityConfig(
+        mode=SensitivityMode.HEATMAP,
+        n_samples=1,
+        errors=ErrorModel(specs={'h0': InputSpec.sigma_pct(5.0), TITRANT: InputSpec.sigma_pct(5.0)}),
+        seed=4,
+        x_key='h0',
+        y_key=TITRANT,
+        n_steps=3,
+    )
+
+    ms, assay_cls, conditions, fit_config = setup
+    result = run_sensitivity(ms, assay_cls, conditions, fit_config, cfg, max_workers=1)
+    again = run_sensitivity(ms, assay_cls, conditions, fit_config, cfg, max_workers=1)
+
+    assert set(result.ka_grid) == {'Ka_HG', 'Ka_HG2'}
+    for key, grid in result.ka_grid.items():
+        assert grid.shape == (3, 3)
+        assert np.all(np.isfinite(grid))
+        np.testing.assert_array_equal(grid, again.ka_grid[key])
+    assert (result.n_success, result.n_total) == (9, 9)
+    assert result.ka_grid['Ka_HG'][1, 1] == result.baseline_ka['Ka_HG']
+    assert result.ka_grid['Ka_HG2'][1, 1] == result.baseline_ka['Ka_HG2']

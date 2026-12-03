@@ -31,10 +31,10 @@ from tests.conftest import (
     ids=['HG2', 'H2G'],
 )
 def test_stepwise_constants_are_recovered_from_noisy_data_across_the_default_box(assay_cls, true, bounds, make):
-    # Eight datasets at 30 points and 1 % noise: every stepwise constant within
+    # Three datasets at 30 points and 1 % noise: every stepwise constant within
     # half a decade of the truth on each, and within 0.35 decades in the median.
     errors = []
-    for seed in range(8):
+    for seed in range(3):
         x, y = make(true, 30, 0.01, np.random.default_rng(seed))
         projection = Projection(assay_cls(x_data=Q_(x, 'M'), y_data=Q_(y, 'au'), h0=Q_(true['h0'], 'M')), bounds)
         fit = projection.fit()

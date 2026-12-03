@@ -8,46 +8,24 @@ that every section carries its example (``tests/unit/gui/test_help.py``).
 
 from __future__ import annotations
 
-import sys
-from dataclasses import replace
-
 import numpy as np
 import pytest
 
 pytest.importorskip('PyQt6')
 
 
-@pytest.fixture(scope='module')
-def qapp():
-    """The one QApplication of the process."""
-    from PyQt6.QtWidgets import QApplication
-
-    return QApplication.instance() or QApplication(sys.argv)
-
-
-def test_the_help_examples_are_the_numbers_demo_ida_shows(qapp):
+def test_the_help_examples_are_the_numbers_demo_ida_shows(demo_fit):
     """Every figure of :data:`gui.help.DEMO` is worked out again as its view writes it, to the digit shown."""
     import gui.confidence as Cf
     import gui.results as R
     import gui.sensitivity as S
-    from core.pipeline.fit_pipeline import fit_measurement_set
-    from core.pipeline.profile import fit_profile
-    from core.pipeline.reporting import fit_replica_ids
     from core.pipeline.sensitivity import run_sensitivity
     from gui.help import DEMO
-    from gui.session_model import SessionModel
     from gui.simulation import readout_value, species_groups
-    from gui.widgets.assay_conditions import assay_class
 
     # Demo IDA as load_demo_ida() states it, and the fit and Ka profile the session runs on it.
-    model = SessionModel()
-    assert model.set_up_demo() is None
-    settings, ms = model.settings, model.measurement_set
-    used = ms.with_active(ms.active_replica_ids)
-    cls, conditions = assay_class(settings.assay_type), dict(settings.conditions)
-    config = replace(settings.fit_config(), errors=settings.errors, input_labels=dict(settings.input_labels))
-    fit = fit_measurement_set(used, cls, conditions, config)
-    profile = fit_profile(ms.with_active(fit_replica_ids(fit)), cls, conditions, config, **fit.profile_arguments())
+    model, used, cls, conditions = demo_fit.model, demo_fit.used, demo_fit.assay_cls, demo_fit.conditions
+    settings, ms, fit, profile = model.settings, model.measurement_set, demo_fit.fit, demo_fit.profile
 
     # Measurements: the replicates loaded and the one Outlier removal switches off.
     quality = R.quality(fit, ms)

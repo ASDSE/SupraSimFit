@@ -5,8 +5,7 @@ Verifies, on synthetic IDA replicates with known ground truth:
 - that a replicate needing another binding constant is left out and named,
   that a replicate of pure noise is left out for its scatter, and that the
   remaining replicates still recover the truth;
-- what the replicate columns report and what they are measured on;
-- the refusals a replicate set can run into.
+- what the replicate columns report and what they are measured on.
 
 A closing check runs the whole path on the measured demo dataset, where the
 expected numbers are computed from the replicate rows directly rather than
@@ -170,18 +169,17 @@ class TestReportedFitWithUncertainInputs:
     signal at the inputs as entered.
     """
 
-    @staticmethod
-    def _specs() -> dict:
-        return {'h0': InputSpec.sigma_pct(10), TITRANT: InputSpec.sigma_pct(3)}
-
-    def test_the_reported_fit_is_the_fit_of_the_average_of_the_replicates_used(self):
+    @pytest.fixture(scope='class')
+    def uncertain(self):
+        """Three replicates fitted per replicate with the host stated to 10 % and the titrant to 3 %."""
         ms = _ida_ms(n_replicas=3, noise_frac=0.01, seed=31)
-        conditions = _ida_conditions()
-        config = FitConfig(
-            custom_bounds=GDA_IDA_RECOVERY_BOUNDS, per_replica=True, errors=ErrorModel(specs=self._specs())
-        )
+        specs = {'h0': InputSpec.sigma_pct(10), TITRANT: InputSpec.sigma_pct(3)}
+        config = FitConfig(custom_bounds=GDA_IDA_RECOVERY_BOUNDS, per_replica=True, errors=ErrorModel(specs=specs))
+        return ms, config, fit_measurement_set_per_replica(ms, IDAAssay, _ida_conditions(), config)
 
-        result = fit_measurement_set_per_replica(ms, IDAAssay, conditions, config)
+    def test_the_reported_fit_is_the_fit_of_the_average_of_the_replicates_used(self, uncertain):
+        ms, config, result = uncertain
+        conditions = _ida_conditions()
 
         used = fit_replica_ids(result)
         direct = fit_assay(
@@ -197,14 +195,9 @@ class TestReportedFitWithUncertainInputs:
         # The uncertain inputs moved the reported fit away from the one that holds them exact.
         assert result.parameters['Ka_guest'].magnitude != result.conditional.parameters['Ka_guest'].magnitude
 
-    def test_a_replicates_own_fit_holds_the_inputs_as_entered(self):
+    def test_a_replicates_own_fit_holds_the_inputs_as_entered(self, uncertain):
         """It answers what that replicate alone says about Ka, which is what the spread is made of."""
-        ms = _ida_ms(n_replicas=3, noise_frac=0.01, seed=31)
-        config = FitConfig(
-            custom_bounds=GDA_IDA_RECOVERY_BOUNDS, per_replica=True, errors=ErrorModel(specs=self._specs())
-        )
-
-        result = fit_measurement_set_per_replica(ms, IDAAssay, _ida_conditions(), config)
+        _, _, result = uncertain
 
         for own in result.replica_fits:
             assert own.input_shifts == {}
@@ -267,21 +260,6 @@ class TestReplicateExclusion:
         noise_fit = next(rf for rf in result.replica_fits if rf.metadata['replica_id'] == 'r1')
         assert noise_fit.r_squared < 0.1
         assert_within_tolerance(result.parameters['Ka_guest'], IDA_TRUE['Ka_guest'], NOISY_TOL, 'Ka_guest')
-
-    def test_a_replicate_with_no_signal_variation_is_refused_by_name(self):
-        """It says nothing about Ka, and its scatter is the weight of every other replicate."""
-        ms = _replaced(_ida_ms(n_replicas=3, noise_frac=0.02, seed=41), 1, np.zeros(30))
-
-        with pytest.raises(ValueError, match='r1'):
-            fit_measurement_set_per_replica(ms, IDAAssay, _ida_conditions(), _config())
-
-    def test_no_active_replicate_is_refused(self):
-        ms = _ida_ms(n_replicas=2, noise_frac=0.0, seed=5)
-        for rid in ms.replica_ids:
-            ms.set_active(rid, False)
-
-        with pytest.raises(ValueError, match='Switch at least one on'):
-            fit_measurement_set_per_replica(ms, IDAAssay, _ida_conditions(), _config())
 
 
 # ---------------------------------------------------------------------------

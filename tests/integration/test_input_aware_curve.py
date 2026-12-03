@@ -9,39 +9,23 @@ readout of Ka confidence, which reads the curve as it is drawn, must equal that
 profile between the drawn points as well.
 """
 
-import pathlib
-
 import numpy as np
 import pytest
 
 from core.assays.ida import IDAAssay
-from core.data_processing.measurement_set import MeasurementSet
-from core.data_processing.preprocessing import apply_preprocessing
-from core.io import load_measurements
-from core.pipeline.fit_pipeline import FitConfig, _resolve_bounds, fit_measurement_set
+from core.pipeline.fit_pipeline import _resolve_bounds
 from core.pipeline.input_aware import _Point, _Problem
-from core.pipeline.inputs import TITRANT, ErrorModel, InputSpec, constraints
-from core.pipeline.profile import fit_profile
+from core.pipeline.inputs import constraints
 from core.pipeline.reporting import fit_replica_ids
 from core.pipeline.varpro import Projection
-from core.units import Q_
 from gui.confidence import curve
 
-_DEMO_PATH = pathlib.Path(__file__).resolve().parents[2] / 'data' / 'IDA_system.txt'
-_CONDITIONS = {'Ka_dye': Q_(16.8e6, '1/M'), 'h0': Q_(4.3e-6, 'M'), 'd0': Q_(6e-6, 'M')}
-# The uncertainties Demo IDA states (gui.fitting_session._DEMO_UNCERTAINTIES).
-_ERRORS = ErrorModel(
-    specs={
-        'Ka_dye': InputSpec.sigma_pct(10.0),
-        'h0': InputSpec.sigma_pct(3.0),
-        'd0': InputSpec.sigma_pct(3.0),
-        TITRANT: InputSpec.sigma_pct(3.0),
-    }
-)
 # The plotted stretch of log10 Ka (the interval is 8.06 to 8.32) and the step of the
-# continuation, in decades: fine enough to follow either basin across the stretch.
+# continuation, in decades: fine enough to follow either basin across the stretch
+# (continued at half this step, the profile agrees on every drawn point to 1e-10 of
+# the rise the cut-off allows).
 _STRETCH = (7.4, 8.9)
-_STEP = 1 / 200
+_STEP = 1 / 100
 # Where the readout of the reported issue was taken (log10 Ka).
 _READ_AT = 8.376
 # Tolerance in units of the rise the cut-off allows: the drawn curve follows the
@@ -50,17 +34,15 @@ _TOL = 0.01
 
 
 @pytest.fixture(scope='module')
-def demo():
-    ms = MeasurementSet.from_dataframe(load_measurements(_DEMO_PATH))
-    apply_preprocessing(ms, [{'name': 'zscore_replica_filter', 'params': {'threshold': 3.5, 'min_replicas': 3}}])
-    config = FitConfig(per_replica=False, errors=_ERRORS)
-    result = fit_measurement_set(ms, IDAAssay, _CONDITIONS, config)
-    used = ms.with_active(fit_replica_ids(result))
-    aware = fit_profile(used, IDAAssay, _CONDITIONS, config, **result.profile_arguments()).profiles['Ka_guest'].aware
-    assay = used.to_assay(IDAAssay, conditions=_CONDITIONS, use_average=True)
-    projection = Projection(assay, _resolve_bounds(assay, None), point_weights=result.point_weights)
+def demo(demo_fit):
+    """The drawn penalised profile of Demo IDA, the fine profile continued four ways, and the points it fits."""
+    result, config = demo_fit.fit, demo_fit.config
+    aware = demo_fit.profile.profiles['Ka_guest'].aware
+    used = demo_fit.used.with_active(fit_replica_ids(result))
+    assay = used.to_assay(IDAAssay, conditions=demo_fit.conditions, use_average=True)
+    projection = Projection(assay, _resolve_bounds(assay, config.custom_bounds), point_weights=result.point_weights)
     entered = assay.get_conditions()
-    problem = _Problem(projection, constraints(_ERRORS, entered), loading=_ERRORS.loading(entered))
+    problem = _Problem(projection, constraints(config.errors, entered), loading=config.errors.loading(entered))
 
     logs = np.log10(aware.grid)
     shown = logs[(logs >= _STRETCH[0]) & (logs <= _STRETCH[1])]

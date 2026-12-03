@@ -26,9 +26,9 @@ from tests.conftest import (
     DBA_TRUE,
     GDA_IDA_RECOVERY_BOUNDS,
     GDA_TRUE,
-    H2G_RECOVERY_BOUNDS,
+    H2G_NEAR_BOUNDS,
     H2G_TRUE,
-    HG2_RECOVERY_BOUNDS,
+    HG2_NEAR_BOUNDS,
     HG2_TRUE,
     IDA_TRUE,
 )
@@ -220,8 +220,8 @@ EXPECTED = {
     'GDA': (('Ka_guest',), GDA_IDA_RECOVERY_BOUNDS, GDA_TRUE),
     'DBA_HtoD': (('Ka_dye',), DBA_RECOVERY_BOUNDS, DBA_TRUE),
     'DBA_DtoH': (('Ka_dye',), DBA_RECOVERY_BOUNDS, DBA_TRUE),
-    'HG2': (('Ka_HG', 'Ka_HG2'), HG2_RECOVERY_BOUNDS, HG2_TRUE),
-    'H2G': (('Ka_HG', 'Ka_H2G'), H2G_RECOVERY_BOUNDS, H2G_TRUE),
+    'HG2': (('Ka_HG', 'Ka_HG2'), HG2_NEAR_BOUNDS, HG2_TRUE),
+    'H2G': (('Ka_HG', 'Ka_H2G'), H2G_NEAR_BOUNDS, H2G_TRUE),
 }
 
 ASSAYS = list(EXPECTED)

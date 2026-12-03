@@ -10,8 +10,8 @@ import pytest
 from core.assays.dba import DBAAssay
 from core.assays.gda import GDAAssay
 from core.assays.ida import IDAAssay
-from core.pipeline.fit_pipeline import FitConfig, fit_assay
-from core.pipeline.inputs import TITRANT, ErrorModel, InputSpec
+from core.data_processing.measurement_set import MeasurementSet
+from core.pipeline.fit_pipeline import FitConfig, fit_assay, fit_measurement_set_per_replica
 from core.units import Q_
 from tests.conftest import IDA_TRUE, _make_ida_data
 
@@ -212,57 +212,38 @@ class TestFitRefusals:
         assert 'Ka_guest' not in str(refused.value)
 
 
-class TestInputsTooFreeForTheData:
-    """A fit that cannot be made with the inputs as free as they were stated to be is refused, not quietly narrowed."""
+class TestPerReplicateRefusals:
+    """A per-replicate fit refuses a replicate set it cannot fit, before any fit is made."""
+
+    _CONDITIONS = {
+        'Ka_dye': Q_(IDA_TRUE['Ka_dye'], '1/M'),
+        'h0': Q_(IDA_TRUE['h0'], 'M'),
+        'd0': Q_(IDA_TRUE['d0'], 'M'),
+    }
 
     @staticmethod
-    def _assay(n_points: int = 6) -> IDAAssay:
-        """The IDA ground truth at few points: a signal the inputs really do act on."""
-        x, y = _make_ida_data(IDA_TRUE, n_points=n_points)
-        return IDAAssay(
-            x_data=Q_(x, 'M'),
-            y_data=Q_(y, 'au'),
-            Ka_dye=Q_(IDA_TRUE['Ka_dye'], '1/M'),
-            h0=Q_(IDA_TRUE['h0'], 'M'),
-            d0=Q_(IDA_TRUE['d0'], 'M'),
+    def _replicates(n: int) -> MeasurementSet:
+        """*n* IDA replicates of the ground truth with 2 % noise."""
+        x, _ = _make_ida_data(IDA_TRUE)
+        signals = np.stack(
+            [_make_ida_data(IDA_TRUE, noise_frac=0.02, rng=np.random.default_rng(seed))[1] for seed in range(n)]
         )
+        return MeasurementSet(concentrations=x, signals=signals, replica_ids=tuple(f'r{i}' for i in range(n)))
 
-    _LABELS = {'h0': '[Host]₀', 'd0': '[Dye]₀', TITRANT: 'Guest (titrant)'}
+    def test_a_replicate_with_no_signal_variation_is_refused_by_name(self):
+        """It says nothing about Ka, and its scatter is the weight of every other replicate."""
+        ms = self._replicates(3)
+        signals = np.array(ms.signals, dtype=np.float64)
+        signals[1] = 0.0
+        ms = MeasurementSet(concentrations=ms.concentrations, signals=signals, replica_ids=ms.replica_ids)
 
-    def test_too_few_points_for_the_model_and_the_ranges_is_refused_and_names_the_inputs(self):
-        """Six points, three parameters and three inputs free within a range leave nothing to judge Ka by."""
-        config = FitConfig(
-            per_replica=False,
-            errors=ErrorModel(
-                specs={
-                    'h0': InputSpec.interval_pct(-20, 20),
-                    'd0': InputSpec.interval_pct(-20, 20),
-                    TITRANT: InputSpec.interval_pct(-5, 5),
-                }
-            ),
-            input_labels=self._LABELS,
-        )
+        with pytest.raises(ValueError, match='r1'):
+            fit_measurement_set_per_replica(ms, IDAAssay, self._CONDITIONS, FitConfig(per_replica=True))
 
-        with pytest.raises(ValueError, match='too few to fit this model') as refused:
-            fit_assay(self._assay(), config)
+    def test_no_active_replicate_is_refused(self):
+        ms = self._replicates(2)
+        for rid in ms.replica_ids:
+            ms.set_active(rid, False)
 
-        message = str(refused.value)
-        assert '[Host]₀' in message and 'Guest (titrant)' in message
-        assert 'Input uncertainty' in message, 'the message has to say where to change it'
-        assert 'h0' not in message, 'a message shows the labels the panel writes, never a dict key'
-
-    def test_inputs_the_data_determine_take_the_same_room_and_the_fit_is_refused(self):
-        """Falling back to the interval that holds the inputs exact would report a claim nobody asked for.
-
-        Four inputs stated to 50 % are free enough that the data, not the
-        stated uncertainty, decide where they go: they use up what the six
-        points had left to judge Ka by.
-        """
-        specs = {key: InputSpec.sigma_pct(50) for key in ('h0', 'd0', 'Ka_dye', TITRANT)}
-        config = FitConfig(per_replica=False, errors=ErrorModel(specs=specs), input_labels=self._LABELS)
-
-        with pytest.raises(ValueError, match='too few to fit this model'):
-            fit_assay(self._assay(), config)
-
-        # The same data fit once the inputs are held as entered, so the refusal is about them.
-        assert fit_assay(self._assay(), FitConfig(per_replica=False)).intervals['Ka_guest'] is not None
+        with pytest.raises(ValueError, match='Switch at least one on'):
+            fit_measurement_set_per_replica(ms, IDAAssay, self._CONDITIONS, FitConfig(per_replica=True))

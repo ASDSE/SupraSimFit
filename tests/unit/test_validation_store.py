@@ -127,11 +127,11 @@ def test_changing_what_the_code_does_retires_the_rows(code_copy):
 
 def test_the_hash_covers_every_package_a_fit_goes_through(code_copy):
     """A root left out would let a change there pass unnoticed and keep rows it invalidates."""
+    before = store.code_hash(code_copy)  # each edit below is undone before the next
     for package in store.CODE_ROOTS:
         root = code_copy / package
         files = sorted(root.rglob('*.py')) if root.is_dir() else [root]
         assert files, f'{package} holds no modules'
-        before = store.code_hash(code_copy)
         text = files[0].read_text(encoding='utf-8')
         files[0].write_text(text + '\nUNREACHED = 1\n', encoding='utf-8')
         assert store.code_hash(code_copy) != before, f'a change in {package} does not reach the hash'
@@ -144,10 +144,10 @@ def test_a_change_in_how_a_row_is_generated_or_scored_retires_the_rows(code_copy
     A dataset drawn differently, or an interval scored against another
     acceptance rule, is a row of another question under the same key.
     """
+    before = store.code_hash(code_copy)  # each edit below is undone before the next
     for module in ('generate.py', 'score.py', 'reference.py', 'scenarios.py'):
         target = code_copy / 'validation' / module
         text = target.read_text(encoding='utf-8')
-        before = store.code_hash(code_copy)
         target.write_text(text + '\nUNREACHED = 1\n', encoding='utf-8')
         assert store.code_hash(code_copy) != before, f'a change in validation/{module} does not reach the hash'
         target.write_text(text, encoding='utf-8')

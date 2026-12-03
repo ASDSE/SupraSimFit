@@ -3,7 +3,7 @@
 The sweep opens every menu the real window offers with Demo IDA loaded — every view, its
 sections open, the Settings and Help windows — and holds each to the rules of
 :mod:`tests.unit.gui.menus`. The fitted state, with the menus only a fit or a sensitivity
-run shows, is swept in ``tests/integration/test_menus.py``. The component tests pin
+run shows, is swept in ``tests/integration/test_layout.py``. The component tests pin
 where a menu opens and how it scrolls when its window is short.
 """
 
@@ -42,17 +42,12 @@ NAMED = (
 
 
 @pytest.fixture
-def window(qapp, monkeypatch):
-    from gui.main_window import FittingMainWindow
-
-    monkeypatch.setattr(FittingMainWindow, '_run_update_check', lambda self, silent: None)
-    made = FittingMainWindow()
-    made.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+def window(qapp, make_window):
+    made = make_window()
     made.resize(1440, 900)
     made.show()
     settle(qapp)
-    yield made
-    made.close()
+    return made
 
 
 def test_every_menu_of_the_loaded_demo_fits_its_rows_and_its_window_and_marks_its_choice(qapp, window):
