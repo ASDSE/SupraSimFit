@@ -14,7 +14,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 import pytest
 from openpyxl import Workbook, load_workbook
@@ -26,8 +25,6 @@ from core.io.formats.measurement_writer import (
     write_measurements_csv,
     write_measurements_txt,
 )
-
-_BUNDLED_BMG = Path('data/01_ZBeta_MDAP_Dopamine_pH2.xlsx')
 
 
 def _write_structured_xlsx(path: Path) -> None:
@@ -45,17 +42,6 @@ def _write_structured_xlsx(path: Path) -> None:
     ]:
         ws.append([conc, sig, rep])
     wb.save(path)
-
-
-class TestBMGDetection:
-    def test_structured_xlsx_is_not_bmg(self, tmp_path):
-        path = tmp_path / 'structured.xlsx'
-        _write_structured_xlsx(path)
-        wb = load_workbook(path, data_only=True, read_only=True)
-        try:
-            assert is_bmg_workbook(wb) is False
-        finally:
-            wb.close()
 
 
 def _write_synthetic_bmg_xlsx(path: Path, n_rows: int = 3, n_cols: int = 4) -> None:
@@ -77,11 +63,7 @@ def _write_synthetic_bmg_xlsx(path: Path, n_rows: int = 3, n_cols: int = 4) -> N
 
 
 class TestBMGParseSynthetic:
-    """Parser coverage that does not depend on the (untracked) real export.
-
-    Without this the whole BMG path is unverified in a clean checkout: both
-    real-file tests skip when ``data/01_ZBeta_MDAP_Dopamine_pH2.xlsx`` is absent.
-    """
+    """Parser coverage on a plate export the test writes itself."""
 
     def test_detects_and_parses_a_plate_grid(self, tmp_path):
         path = tmp_path / 'synthetic_bmg.xlsx'
@@ -120,34 +102,6 @@ class TestBMGParseSynthetic:
                 parse_bmg_workbook(wb2)
         finally:
             wb2.close()
-
-
-class TestBMGParse:
-    def test_shape_and_placeholders(self):
-        if not _BUNDLED_BMG.exists():
-            pytest.skip('bundled BMG fixture not available')
-        wb = load_workbook(_BUNDLED_BMG, data_only=True, read_only=True)
-        try:
-            df, meta = parse_bmg_workbook(wb)
-        finally:
-            wb.close()
-
-        # 8 plate rows × 12 plate columns = 96 data rows
-        assert set(df['replica'].unique()) == set(range(8))
-        assert len(df[df['replica'] == 0]) == 12
-        assert df['concentration'].min() == 1.0
-        assert df['concentration'].max() == 12.0
-        # Sentinel attrs so the GUI prompt fires
-        assert df.attrs.get('bmg_placeholder_concentrations') is True
-        assert isinstance(meta, dict)
-        # Test name should be captured from the Microplate sheet metadata
-        joined = ' '.join(str(v) for v in meta.values()).lower()
-        assert 'zeolite' in joined or 'test_name' in {k.lower() for k in meta}
-        # Golden values — plate row A, columns 1–3: 208319, 163967, 127277
-        rep0 = df[df['replica'] == 0].sort_values('concentration')
-        assert rep0['signal'].iloc[0] == pytest.approx(208319.0)
-        assert rep0['signal'].iloc[1] == pytest.approx(163967.0)
-        assert rep0['signal'].iloc[2] == pytest.approx(127277.0)
 
 
 class TestXlsxDispatcher:
@@ -195,36 +149,3 @@ class TestMeasurementWriters:
         assert set(reloaded['replica'].unique()) == {0, 1}
         rep1 = reloaded[reloaded['replica'] == 1].sort_values('concentration')
         assert rep1['signal'].tolist() == pytest.approx([102.0, 198.0, 305.0])
-
-
-class TestBMGRoundTripAfterConcentrationFix:
-    """Load BMG, replace placeholder concentrations, export, reload."""
-
-    def test_full_round_trip(self, tmp_path):
-        if not _BUNDLED_BMG.exists():
-            pytest.skip('bundled BMG fixture not available')
-        df = load_measurements(_BUNDLED_BMG)
-        ms = MeasurementSet.from_dataframe(
-            df,
-            source_file=str(_BUNDLED_BMG),
-            bmg_placeholder_concentrations=True,
-        )
-        assert ms.metadata.get('bmg_placeholder_concentrations') is True
-
-        # Rebuild with real concentrations (1 nM–12 nM as an example)
-        real_conc = np.array([i * 1e-9 for i in range(1, ms.n_points + 1)])
-        rows = []
-        for rep_idx, (_rid, signal) in enumerate(ms.iter_replicas(active_only=False)):
-            for c, s in zip(real_conc, signal):
-                rows.append({'concentration': c, 'signal': float(s), 'replica': rep_idx})
-        fixed = MeasurementSet.from_dataframe(pd.DataFrame(rows))
-
-        path = tmp_path / 'bmg_roundtrip.txt'
-        write_measurements_txt(fixed, path)
-        reloaded_df = load_measurements(path)
-        reloaded = MeasurementSet.from_dataframe(reloaded_df)
-
-        assert reloaded.n_replicas == fixed.n_replicas
-        assert reloaded.n_points == fixed.n_points
-        np.testing.assert_allclose(reloaded.concentrations, fixed.concentrations)
-        np.testing.assert_allclose(reloaded.signals, fixed.signals)

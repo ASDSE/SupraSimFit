@@ -606,8 +606,8 @@ def _open_sentences(label: str, interval: KaInterval, unit: str) -> list[str]:
             )
         elif unsolvable:
             tail = (
-                f'The binding model cannot be solved past {where}, so the curve stops there, short of the bound this '
-                'fit was given. More measurements cannot close this side.'
+                f'Past {where} the binding model has no fit the app can resolve — the equilibrium cannot be computed there, or matching the data would need a species brightness at least 10⁸ times the measured signal — so the '
+                'curve stops there, short of the bound this fit was given.'
             )
         else:
             tail = f'It reaches the bound of {where}. {advice}'

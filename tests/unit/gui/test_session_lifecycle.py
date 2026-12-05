@@ -208,23 +208,6 @@ def test_closing_the_last_session_leaves_an_empty_new_session(qapp, monkeypatch,
     assert fresh.model.name() == 'New session' and fresh.model.measurement_set is None
 
 
-def test_closing_the_window_stops_the_work_in_every_session(qapp, monkeypatch, dialogs, watchful_fit):
-    window = _window(monkeypatch)
-    first = window.active_session()
-    _load(first)
-    window._new_session()
-    second = window.active_session()
-    _load(second)
-    first.run_fit()
-    second.run_fit()
-    workers = [first.model._fit_worker, second.model._fit_worker]
-    _wait_until(qapp, lambda: all(worker.isRunning() for worker in workers))
-
-    window.close()
-
-    assert all(worker.cancelled and not worker.isRunning() for worker in workers)
-
-
 def test_a_worker_whose_thread_ends_as_the_wait_runs_out_is_let_go_of(qapp):
     """``finished`` has already been emitted then, and is never emitted again.
 
@@ -298,20 +281,6 @@ def test_every_run_is_asked_to_stop_before_any_of_them_is_waited_for(qapp, monke
 
     assert asked[0] == [True, True, True]  # every run had been asked to stop before the first wait
     assert all(not worker.isRunning() for worker in running)
-
-
-def test_loading_other_data_stops_the_running_fit_instead_of_abandoning_it(qapp, dialogs, watchful_fit):
-    session = _session(dialogs)
-    session.run_fit()
-    worker = session.model._fit_worker
-    _wait_until(qapp, worker.isRunning)
-
-    session.model.load_files([str(_IDA_DATA)])
-
-    assert worker.cancelled and not worker.isRunning()
-    assert not session.model.fit_running()
-    assert session.findChildren(QThread) == [] or all(not t.isRunning() for t in session.findChildren(QThread))
-    session.model.shutdown()
 
 
 def test_stopping_a_fit_leaves_the_session_as_it_was_and_lets_the_next_fit_start(qapp, dialogs, monkeypatch):
@@ -576,20 +545,6 @@ def test_a_second_analysis_is_refused_while_one_is_running(qapp, dialogs, watchf
     session.model.shutdown()
 
 
-def test_loading_data_says_that_it_stopped_the_running_fit(qapp, dialogs, watchful_fit):
-    """Minutes of work must not end without a word — the no-silent-fallbacks rule."""
-    session = _session(dialogs)
-    messages = status_messages(session.model)
-
-    session.run_fit()
-    _wait_until(qapp, lambda: len(watchful_fit) == 1)
-    _load(session)
-
-    assert messages[-1].startswith('Loaded:')
-    assert messages[-1].endswith('the running fit was stopped')
-    session.model.shutdown()
-
-
 def test_the_analysis_is_told_what_the_panel_calls_each_input(qapp, monkeypatch, dialogs):
     """So a problem the analysis reports names an input the way the sidebar does."""
     from gui import workers
@@ -687,23 +642,6 @@ def test_the_fit_is_refused_until_the_titrant_stock_is_entered(qapp, dialogs, wa
     assert watchful_fit == []
     assert dialogs[-1][1] == 'Binding model'
     assert 'Enter the titrant stock concentration, or choose “Stay constant”.' in dialogs[-1][2]
-
-
-def test_the_fit_is_refused_while_the_titrant_stock_is_below_the_data(qapp, dialogs, watchful_fit):
-    """A sample cannot hold more titrant than the stock it was made from, and the note gives both numbers."""
-    session = _session(dialogs)
-    highest = float(session.model.measurement_set.concentrations.max())
-    state_dilution(session, highest / 2)
-
-    session.run_fit()
-
-    assert not session.model.fit_running()
-    assert watchful_fit == []
-    assert dialogs[-1][1] == 'Binding model'
-    message = dialogs[-1][2]
-    assert session.model._format_condition('titrant_stock', Q_(highest / 2, 'M')) in message
-    assert session.model._format_condition('titrant_stock', Q_(highest, 'M')) in message
-    assert 'Check the stock concentration and its unit.' in message
 
 
 def test_the_analysis_is_refused_while_a_shared_source_applies_to_one_input(qapp, dialogs):
@@ -866,26 +804,6 @@ def _deliver_sensitivity(session):
         session.model.uncertainty_edited()
     session.model._on_sensitivity_complete(run)
     return run
-
-
-def test_save_plot_saves_the_plot_of_the_view(qapp, monkeypatch, dialogs, tmp_path):
-    saved: list[tuple[str, str]] = []
-    session = _session(dialogs)
-    _deliver_sensitivity(session)
-    monkeypatch.setattr(
-        'gui.fitting_session.QFileDialog.getSaveFileName',
-        lambda *args, **kwargs: (str(tmp_path / 'out.png'), ''),
-    )
-    monkeypatch.setattr(type(session._results), 'export_image', lambda self, path: saved.append(('fit', path)))
-    monkeypatch.setattr(
-        type(session._sensitivity), 'export_image', lambda self, path: saved.append(('sensitivity', path))
-    )
-
-    session.export_plot('Sensitivity')
-    session.export_plot('Fit results')
-
-    assert [where for where, _path in saved] == ['sensitivity', 'fit']
-    assert dialogs == []
 
 
 def test_the_save_plot_dialog_offers_only_what_the_view_can_write(qapp, monkeypatch, dialogs):

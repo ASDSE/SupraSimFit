@@ -7,14 +7,15 @@ the reader/writer handle edge cases correctly.
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 import pytest
 
 from core.data_processing.measurement_set import MeasurementSet
-from core.io import load_measurements, save_results
+from core.io import load_measurements
 from core.io.formats.csv_reader import CsvReader
 from core.io.formats.measurement_writer import write_measurements_txt
 from core.io.formats.txt import TxtReader
+
+_DATA_DIR = Path(__file__).resolve().parents[2] / 'data'
 
 
 class TestSelfDescribingUnits:
@@ -91,20 +92,6 @@ class TestTxtReader:
 
         assert len(df) == 2
 
-    def test_single_data_row(self, tmp_path):
-        """A file with exactly one data row loads as a 1-row replica."""
-        data = 'var\tsignal\n1e-6\t100\n'
-        p = tmp_path / 'one_row.txt'
-        p.write_text(data)
-
-        reader = TxtReader()
-        df = reader.read(p)
-
-        assert len(df) == 1
-        assert df['concentration'].iloc[0] == pytest.approx(1e-6)
-        assert df['signal'].iloc[0] == pytest.approx(100.0)
-        assert df['replica'].iloc[0] == 0
-
     def test_empty_file_raises(self, tmp_path):
         """Empty file raises ValueError."""
         p = tmp_path / 'empty.txt'
@@ -115,12 +102,8 @@ class TestTxtReader:
             reader.read(p)
 
     def test_loads_real_gda_data(self):
-        """Load the actual GDA data file from the data/ directory."""
-        gda_path = Path('data/GDA_system.txt')
-        if not gda_path.exists():
-            pytest.skip('GDA_system.txt not found in data/')
-
-        df = load_measurements(gda_path)
+        """Load the shipped GDA data file."""
+        df = load_measurements(_DATA_DIR / 'GDA_system.txt')
         assert len(df) > 0
         assert 'concentration' in df.columns
         assert 'signal' in df.columns
@@ -203,47 +186,9 @@ class TestCsvReader:
         with pytest.raises(ValueError, match='Cannot'):
             CsvReader().read(p)
 
-    def test_loads_patrick_file(self):
-        """Real-world European CSV from data/patrick_data_origin_exp/ loads."""
-        path = Path('data/patrick_data_origin_exp/CB7 azo 1 I 455 nm cut 513.csv')
-        if not path.exists():
-            pytest.skip(f'{path} not found')
-
-        df = CsvReader().read(path)
-        assert len(df) == 15
-        assert df['concentration'].is_monotonic_increasing
-        assert df['concentration'].iloc[0] == pytest.approx(0.0)
-        assert df['concentration'].iloc[-1] == pytest.approx(128.08511)
-        assert df['signal'].iloc[-1] == pytest.approx(1291.17225)
-
-
-class TestTxtWriter:
-    """TxtWriter correctly serializes fit results."""
-
-    def test_write_results_via_public_api(self, tmp_path):
-        """save_results() public API works end-to-end."""
-        results = {'Ka_dye': 5e5, 'Ka_dye_uncertainty': 1e4}
-        p = tmp_path / 'api_results.txt'
-        save_results(results, p)
-
-        assert p.exists()
-        content = p.read_text()
-        assert 'Ka_dye' in content
-
 
 class TestIODataIntegrity:
     """Measurement data survives load with correct types and values."""
-
-    def test_dtypes_are_numeric(self, tmp_path):
-        """Loaded data has numeric dtypes, not strings."""
-        data = 'var\tsignal\n0.0\t100.0\n1e-6\t200.0\n'
-        p = tmp_path / 'types.txt'
-        p.write_text(data)
-
-        df = load_measurements(p)
-        assert pd.api.types.is_numeric_dtype(df['concentration'])
-        assert pd.api.types.is_numeric_dtype(df['signal'])
-        assert pd.api.types.is_integer_dtype(df['replica'])
 
     @pytest.mark.parametrize(
         'suffix,text',

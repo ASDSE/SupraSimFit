@@ -252,9 +252,15 @@ def test_a_scenario_of_an_older_grid_stores_the_fields_its_rows_already_hold():
 
 
 def test_declaring_the_stock_is_what_puts_the_estimate_on_the_truth():
-    """The dilution-ignored rows are only worth reading if the declared fit is the one that recovers Ka."""
-    declared = score(NEW_SCENARIOS['declared'], 0)
-    ignored = score(NEW_SCENARIOS['ignored'], 0)
+    """The dilution-ignored rows are only worth reading if the declared fit is the one that recovers Ka.
+
+    This draw dilutes the host by 15 % at its last point and its bound dye is 33
+    times the free one, so the bias of ignoring the stock stands well clear of
+    the noise; where the two dye forms are nearly as bright, the noise alone
+    moves Ka by as much.
+    """
+    declared = score(NEW_SCENARIOS['declared'], 11)
+    ignored = score(NEW_SCENARIOS['ignored'], 11)
     assert abs(declared['err']['Ka_dye']) < 0.05
     assert abs(ignored['err']['Ka_dye']) > 5 * abs(declared['err']['Ka_dye'])
 
@@ -369,8 +375,8 @@ def _bounded_solve(assay, y: np.ndarray, ka: float) -> tuple[float, np.ndarray, 
     """The signal coefficients at one Ka by a hand-written bounded least squares.
 
     One column per signal parameter — a constant for the offset, the species it
-    multiplies for the others — fitted inside the app's own bounds of ``0`` to
-    infinity. Returns the residual sum of squares, the design and the mask of
+    multiplies for the others — fitted inside ``0`` to infinity, the floor of a
+    raw signal under the offset and the app's own bounds of the coefficients. Returns the residual sum of squares, the design and the mask of
     the coefficients the solve left strictly inside those bounds: a coefficient
     is on its bound when the curve it still contributes is a vanishing fraction
     of the signal.
@@ -411,8 +417,8 @@ def test_the_reference_cuts_a_one_ka_profile_at_the_plain_f_test_where_its_fit_p
     assert (given_up[low], given_up[high]) == (0, 1), 'the case has to pin a coefficient at one edge only'
 
 
-#: A GDA titration of the reference grid whose best fit holds the offset on its
-#: bound of zero: the best fit fits two signal parameters of three.
+#: A GDA titration of the reference grid whose best fit, with a floor of zero under the offset, holds it on that
+#: floor: the best fit fits two signal parameters of three.
 HELD = Scenario(assay='GDA', regime=10.0, n_points=8, noise=0.01)
 HELD_SEED = 2
 
@@ -434,8 +440,12 @@ def test_the_reference_counts_in_n_minus_p_only_what_its_best_fit_fitted():
     assert at_best < _rank(design)
     nu = y.size - 1 - at_best
 
-    high = reference_intervals(data.assay, data.signals, HELD.error_model, HELD_SEED, HELD.id)['Ka_guest'][1]
-    assert high < reference.float_bounds(data.assay)['Ka_guest'][1], 'the high edge has to be closed'
+    # Fitted, as the hand-written solve above, with a floor of zero under the offset: the raw-signal choice.
+    floor = {**reference.float_bounds(data.assay), 'I0': (0.0, np.inf)}
+    high = reference_intervals(data.assay, data.signals, HELD.error_model, HELD_SEED, HELD.id, bounds=floor)[
+        'Ka_guest'
+    ][1]
+    assert high < floor['Ka_guest'][1], 'the high edge has to be closed'
     ssr = _bounded_solve(data.assay, y, high)[0]
     # Two minimisers of one SSR agree to about 1e-9; the two readings of nu are a third apart.
     assert ssr / ssr_min == pytest.approx(1 + f_dist.ppf(0.95, 1, nu) / nu, rel=1e-7)

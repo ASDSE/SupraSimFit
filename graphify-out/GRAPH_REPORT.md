@@ -1,637 +1,967 @@
-# Graph Report - fitting_app  (2026-09-02)
+# Graph Report - SupraSimFit  (2026-12-03)
 
 ## Corpus Check
-- 147 files · ~117,755 words
-- Verdict: corpus is large enough that graph structure adds value.
+- cluster-only mode — file stats not available
 
 ## Summary
-- 2664 nodes · 5357 edges · 133 communities (110 shown, 15 thin omitted)
-- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 312 edges (avg confidence: 0.93)
-- Token cost: 199,283 input · 0 output
+- 9507 nodes · 26007 edges · 239 communities (170 shown, 69 thin omitted)
+- Extraction: 91% EXTRACTED · 9% INFERRED · 0% AMBIGUOUS · INFERRED: 2243 edges (avg confidence: 0.9)
+- Token cost: 0 input · 0 output
+
+## Graph Freshness
+- Built from commit: `52988042`
+- Run `git rev-parse HEAD` and compare to check if the graph is stale.
+- Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- Fit Pipeline Entry Points
-- Assay Base and Registry
-- Fit Result Filtering
-- Simulation Knob Model
-- Release Build and Science Docs
-- Multi-Export Dialog
-- Flat Tab Bar
-- MeasurementSet Writing
-- Ensight Plate Reader
-- Ensemble Collapse
-- FitResult Serialization
-- MeasurementSet Container
-- Competitive Signal Models
-- Per-Replica Fitting
-- BMG and XLSX Readers
-- Dye-Alone Linear Calibration
-- Simulation Noise Controls
-- Distribution Export Dialog
-- MeasurementSet Tests
-- Forward Simulation Core
-- Fit Summary Table
-- Stepwise Binding Equilibria
-- Preprocessing and Plot Prep
-- Fitting Session Wiring
-- Simulation Parameter Control
-- Assay Condition Fields
-- CSV Reader
-- Parameter Scaling
-- DBA Assay
-- Distribution Box Drawing
-- Bounds Panel Rows
-- Image Export Tests
-- Distribution Widget
-- Tab-Separated TXT I/O
-- Update Download Worker
-- Parameter Label Formatting
-- Concentration Vector Helpers
-- Z-Score Replica Filter
-- Multi-File Replica Loading
-- Plot Widget Layout
-- GDA Assay
-- Results Text and CSV Export
-- Plot Style Widget
-- Synthetic Test Fixtures
-- IDA Assay
-- Fit Metrics and Dense Curves
-- Scientific Axis Ticks
-- Data Panel Tests
-- JASCO Reader
-- Main Window Shell
-- Draggable Annotation Item
-- Assay Config Panel
-- Replica Activation Panel
-- Plot Annotation Tests
-- DBA Forward Model
-- Fitting Workflow Diagram
-- Plot Image Export
-- Plot Style Application
-- Data Panel Loading
-- Ensemble Statistics Tests
-- I/O Reader Protocols
-- Distribution Subplot Toggles
-- Reader Registry Dispatch
-- Update Check Wiring
-- Plot Color Constants
-- BaseAssay Contract Methods
-- Plot Data Preparation
-- Bounds Resolution Helpers
-- GDA Forward Model
-- JASCO Data Parsing
-- Species Speciation Plot
-- Numeric Input Widgets
-- Parameter Kind Units
-- Session UI Grouping
-- Simulation Window
-- Release Version Check
-- IDA Species Grid
-- Initial Guess Generation
+- Error Model Sources
+- Assay Module Definitions
+- Reference Screen Rendering
+- Fit Diagnostics Statistics
+- Theme and Figure Painting
+- Linearised Projected Fits
+- Input-Aware Fitting
+- IDA Assay Fitting Pipeline
+- Export Multiple Dialog
+- Input Uncertainty Specs
+- Results CSV Export
+- Sensitivity Result Formatting
+- Button and Checkbox Widgets
+- Hidden Fits Tests
+- Menu and Popover Painting
+- Variance Budget Computation
+- Fit Result Container
+- Joint Confidence Region
+- Ka Profile Intervals
+- Painted Text and Axes
+- Noise Law Model
+- Simulation Settings
+- Profile Likelihood Fitting
+- Measurement Set Container
+- Card and Label Widgets
+- Budget and Analysis Form
+- Validation Table Tests
+- Data Preprocessing Pipeline
+- Plot Appearance Settings
+- Parameter Summary Formatting
+- DBA Assay Model
+- Dye-Alone Calibration Assay
+- Error Model Entry Form
+- Base Assay Class
+- User-Facing Labels
+- Validation Coverage Checks
+- Fit Diagnostics Serialization
+- Ensemble Statistics and Metrics
+- Validation Store Tests
+- Path Problem Geometry
+- Confidence Verdict Rejections
+- Dark Mode Appearance
+- Dataset Loading
+- Shared and Addition Errors
+- 1:2 Host-Guest Assay
+- Validation Data Generation
+- Main Window Sessions
+- Ka Grid Intervals
+- Measurement Set Tests
+- Session Fit and Export Actions
+- Session Editing and Status
+- Confidence View
+- GUI Layout Tests
+- Binding Conditions Entry
+- Binding Help and Tests
+- Validation Scenario Grids
+- Session Display State
+- Reference Interval Validation
+- Validation Run Jobs
+- Conflict Verdict Sentences
+- Sobol Sensitivity Indices
+- Interval Inflation Factor
+- Binding Form Model
+- Session Model State
+- Interval Chart Widget
+- Binding View
+- Sensitivity View Blocks
+- Validation Scenario IDs
+- Validation Statistics Ladder
+- EnSight File Reader
+- Binding View Tests
+- BMG Workbook Parser
+- Fit and Import Actions
+- Jasco File Reader
+- Titration Simulation
+- Input Uncertainty Controls
+- Saved Figure Tests
+- Reader Registry Protocol
+- Measurements View
+- Plot Appearance Tests
+- Dilution Recovery Fitting
+- Variable Projection Profiles
+- Graph CI Workflow
+- Session Lifecycle Tests
+- Results Serialization Tests
+- Build and Release Workflow
+- Confidence View Tests
+- Uncertainty View Tests
 - Session Export Actions
-- Axis Label Composition
-- Speciation Contracts
-- Core and I/O Public API
-- Pint Unit Architecture
-- App Launch Entry Point
-- Assay Type Selector
-- Concentration Table Editing
-- Fit Config Panel
-- Registry Test Doubles
-- Species Label Formatting
-- Single-File Channel Loading
-- BaseAssay Fail-Fast Tests
-- Plot Style Templates
-- Simulation Settings I/O
-- Sidebar Scroll Area
-- Multi-File Load Dialog
-- Session Layout Guards
-- Stepwise GUI Labels
-- Composite Plot Layout
-- Info Button Group Box
-- Brent Solver Robustness
-- Dye-Alone Assay Model
-- H2G Stepwise Assay
-- HG2 Stepwise Assay
-- Reader Writer Protocol Methods
-- JASCO Format Sniffing
-- Background Fit Worker
-- Stepwise Assay Contracts
-- Toolbar Menu Buttons
-- Data Panel Help UI
-- Channel Combo Tests
-- Demo Fit Trigger
-- GUI Test Fixtures
-- Assay Category Metadata
-- BaseAssay Conditions
-- H2G Conditions
-- HG2 Conditions
-- Concentration Boundary Audit
-- Parameter Descriptions
-- Linked Axis Plots
-- MCP Server Config
-- Registry Isolation Fixture
-- Formats Package
-- Simulation Package Init
-- Pint Contexts Note
-- Project Metadata
+- Addition Error Validation
+- Replica Signal Access
+- Z-Score Replica Filter
+- Fit View Reproduction
+- CSV File Reader
+- Plot Zoom Navigation
+- Per-Replicate Fit Tests
+- Imported Result Verification
+- Concentration Vector IO
+- Tab-Separated Reader Writer
+- Fit Results View
+- Main Window Views
+- Results File Provenance Checks
+- Session Model Consistency Tests
+- Parameter Summary Reporting
+- Background Sensitivity Runner
+- Help Window Text
+- Measurement Identity Keys
+- Concentration Data Validation
+- Multi-File Replicate Loading
+- Fit Result Serialization
+- Empty States and Demo
+- Concentration Grid Editing
+- Slider Knob Scaling
+- GUI Layout Rule Checks
+- GUI Render Test Helpers
+- Value and Interval Formatting
+- Simulation View
+- Simulation Plots and Overlay
+- Sensitivity Worker Processes
+- Update Check Lifecycle Tests
+- Fit Cancellation Test Stubs
+- Sensitivity Export Fixtures
+- Session Model Rule Tests
+- Uncertainty Budget Validation
+- Replicate Outlier Detection
+- Update Check and Download
+- Download Worker Dialog
+- Session Copy and Cancellation
+- Analysis Configuration and Simulation
+- Validation Check Rows
+- Reference F-Test Profiles
+- Dropdown Widget
+- Session Data and Replicates
+- Titration Data and Plot Axes
+- Dilution Conditions
+- Session Data Edits and Clearing
+- Session Closing Tests
+- Main Window Tests
+- Units and Fit Pipeline Design
+- Fit Worker Cleanup Tests
+- Plain Text Labels
+- Shared Error Sources
+- Budget Validation Cases
+- Conditional Fit Results Tests
+- Datasets and Design System
+- Results Export and Import
+- Files Table Widget
+- Species Readout Widget
+- Documentation Currency Tests
+- Input-Aware Documentation Tests
+- Input-Aware Validation Grid
+- Slider Widget
+- Titration Plot Widget
+- Lack-of-Fit Parameter Tests
+- Per-Replicate Fit Recovery
+- Uncertainty Spread Bars
+- Word-Breaking Label
+- Fit Config Serialization
+- Result Mismatch Notes
+- Conditions Form Layout
+- Render Harness Tests
+- Fit Refusal Messages
+- Simulated Truth Conditions
+- Plot Zoom and Pan
+- Sensitivity Panel Tests
+- Test Store Fixtures
+- Replicate Statistics Round Trip
+- Interval Widening Reasons
+- Parameter Bound Entry
+- Sidebar and Status Bar
+- Bound Estimate Formatting
+- Error Warning Handling
+- Side Panel Label Width
+- Session Settings
+- Plot Export Components
+- Stepwise Assay Registration
+- DBA Forward Model Tests
+- Replica Display Labels
+- Project Docs and References
+- Run Input Locking Tests
+- Replicate Fit Quality Scores
+- Data Load Integrity Tests
+- Root Solver Robustness
+- Forward Model Equilibrium Checks
+- Profile Interval Literature
+- Status Dot Widget
+- Session Test Fixtures
+- R² Formatting
+- Titration Legend Redraw
+- Replicate Spread Columns
+- Stepwise Reference Solve
+- Dialog Recording Fixtures
+- Stepwise Release Precision
+- Solver Speciation Robustness Tests
+- Validation Code Hashing
+- Validation Seed Ladder
+- Binding Constant Profiles
+- Sobol Sensitivity Analysis
+- Simulated Data Export
+- Simulation Measurement Set
+- Parameter Name Formatting
+- Profile Curve Rendering
+- App Theme Source
+- Error Budget Spread
 
 ## God Nodes (most connected - your core abstractions)
-1. `MeasurementSet` - 100 edges
-2. `AssayType` - 83 edges
-3. `FittingSession` - 73 edges
-4. `FitConfig` - 66 edges
-5. `FitResult` - 64 edges
-6. `BaseAssay` - 60 edges
-7. `PlotWidget` - 51 edges
-8. `DistributionWidget` - 50 edges
-9. `IDAAssay` - 44 edges
-10. `GDAAssay` - 43 edges
+1. `AssayType` - 288 edges
+2. `ErrorModel` - 228 edges
+3. `MeasurementSet` - 225 edges
+4. `FitConfig` - 207 edges
+5. `InputSpec` - 201 edges
+6. `Theme` - 193 edges
+7. `Projection` - 192 edges
+8. `FitResult` - 189 edges
+9. `SessionModel` - 182 edges
+10. `space()` - 148 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Signal response model (linear species combination)` --semantically_similar_to--> `4-parameter signal model`  [INFERRED] [semantically similar]
-  docs/scientific-summary.md → Readme.md
-- `Forward Modeling approach` --semantically_similar_to--> `Why forward modelling over linearised transforms`  [INFERRED] [semantically similar]
-  docs/scientific-summary.md → Readme.md
-- `Bound-constrained quasi-Newton optimization (L-BFGS-B)` --semantically_similar_to--> `Multi-start L-BFGS-B fitting strategy`  [INFERRED] [semantically similar]
-  docs/scientific-summary.md → Readme.md
-- `Non-negative signal and binding parameters` --semantically_similar_to--> `Physical parameter bounds`  [INFERRED] [semantically similar]
-  docs/scientific-summary.md → Readme.md
-- `Ensemble fitting and robust median-based aggregation` --semantically_similar_to--> `Replica outlier removal (modified Z-score)`  [INFERRED] [semantically similar]
-  docs/scientific-summary.md → Readme.md
+- `test_a_duplicate_session_takes_the_appearance_of_the_one_it_copies()` --uses--> `Change`  [INFERRED]
+  tests/unit/gui/test_plot_appearance.py → gui/session_model.py
+- `test_setting_an_appearance_says_so_once_and_setting_it_again_says_nothing()` --uses--> `Change`  [INFERRED]
+  tests/unit/gui/test_plot_appearance.py → gui/session_model.py
+- `curve()` --calls--> `Curve`  [INFERRED]
+  tests/unit/gui/test_results.py → gui/confidence.py
+- `test_the_settings_show_what_the_mode_needs_and_lock_during_a_run()` --uses--> `SensitivityMode`  [INFERRED]
+  tests/unit/gui/test_sensitivity_view.py → core/pipeline/sensitivity.py
+- `scores_off_by()` --indirect_call--> `released()`  [INFERRED]
+  tests/unit/test_released_results.py → gui/main_window.py
 
 ## Import Cycles
 - None detected.
 
 ## Hyperedges (group relationships)
-- **Quantities-at-edges unit architecture** — docs_pint_findings_shared_registry, docs_pint_findings_au_signal_dimension, docs_pint_findings_normalization_boundary, docs_pint_findings_float_only_core, docs_pint_findings_boundary_validation, docs_pint_findings_serialization_tokens, docs_pint_findings_no_silent_fallbacks [EXTRACTED 1.00]
-- **Signal-coefficient degeneracy: model, consequence, mitigation** — readme_four_parameter_signal_model, readme_identifiability_note, readme_dye_alone, docs_scientific_summary_signal_coefficient_degeneracy, docs_scientific_summary_effective_offset_contrast, docs_scientific_summary_degeneracy_inspection_steps, docs_scientific_summary_degeneracy_mitigation [EXTRACTED 1.00]
-- **Tag-driven multi-OS release pipeline** — _github_workflows_build_and_release_verify_tag_matches_version, _github_workflows_build_and_release_build, _github_workflows_build_and_release_pyinstaller_build, _github_workflows_build_and_release_per_os_packaging, _github_workflows_build_and_release_publish_release [EXTRACTED 1.00]
-- **Multi-start trial loop (sample, optimize, score, filter, repeat)** — docs_fitting_workflow_generate_multiple_parameter_sets, docs_fitting_workflow_optimize_parameters, docs_fitting_workflow_minimize_residuals, docs_fitting_workflow_compute_rmse_r2, docs_fitting_workflow_filter_fits_using_rmse_r2, docs_fitting_workflow_more_trials [EXTRACTED 1.00]
-- **Initial parameter seeding branch** — docs_fitting_workflow_initial_guess_available, docs_fitting_workflow_load_parameters, docs_fitting_workflow_initialize_randomly, docs_fitting_workflow_generate_multiple_parameter_sets [EXTRACTED 1.00]
-- **Per-replica outcome handling and replica loop** — docs_fitting_workflow_any_good_fits, docs_fitting_workflow_aggregate_good_fits, docs_fitting_workflow_compute_final_model, docs_fitting_workflow_plot_experimental_vs_simulated, docs_fitting_workflow_skip_replica_no_valid_fits, docs_fitting_workflow_more_replicas, docs_fitting_workflow_save_results [EXTRACTED 1.00]
+- **Saved figure export pipeline** — docs_design_design_saved_figure, docs_design_design_export_stacked, docs_design_design_export_widget, docs_design_design_figure_head [EXTRACTED 0.90]
+- **Model checking verdict combining misfit and conflict tests** — docs_scientific_summary_lack_of_fit_test, docs_scientific_summary_conflict_statistic, docs_scientific_summary_verdict [EXTRACTED 0.90]
+- **Validation rate judging framework** — validation_readme_bradley_criterion, validation_readme_seed_ladder, validation_readme_closed_coverage, validation_readme_result_store [INFERRED 0.75]
+- **Ka uncertainty interval constructions** — docs_scientific_summary_profile, docs_scientific_summary_f_test_interval, docs_scientific_summary_design_effect, docs_scientific_summary_input_aware_interval, docs_scientific_summary_joint_region [INFERRED 0.80]
+- **Example assay datasets** — data_dba_system_host_to_dye, data_gda_system, data_ida_system, data_dye_alone [INFERRED 0.80]
 
-## Communities (133 total, 15 thin omitted)
+## Communities (239 total, 69 thin omitted)
 
-### Community 0 - "Fit Pipeline Entry Points"
-Cohesion: 0.06
-Nodes (54): fit_assay(), fit_measurement_set(), FitConfig, Configuration for the fitting pipeline. ``rmse_threshold_factor`` is an…, Fit an assay using multi-start optimisation. Parameters ---------- assay :…, Convenience: build an assay from a MeasurementSet and fit it. When…, assert_within_tolerance(), h2g_clean() (+46 more)
+### Community 0 - "Error Model Sources"
+Cohesion: 0.02
+Nodes (113): describe(), describe_log10(), rejections(), FitResult, _at_bound(), _binding_constant_keys(), fit_replica_ids(), input_replica_ids() (+105 more)
 
-### Community 1 - "Assay Base and Registry"
-Cohesion: 0.06
-Nodes (39): ABC, BaseAssay, Base class for assay data containers. This module defines the abstract base…, Abstract base class for assay data containers. Subclasses must implement: -…, Validate data after initialization., Get metadata from the assay registry., Parameter names for this assay type., Number of parameters to fit. (+31 more)
+### Community 1 - "Assay Module Definitions"
+Cohesion: 0.02
+Nodes (78): _all_valid(), _competitive_free_host(), competitive_signal_point(), _competitive_speciation(), _competitive_species_grid(), competitive_species_point(), dba_signal(), dba_species() (+70 more)
 
-### Community 2 - "Fit Result Filtering"
-Cohesion: 0.06
-Nodes (36): Fit linear model using simple linear regression. Returns -------…, filter_by_r_squared(), filter_by_rmse(), Filtering utilities for fit results. Filter multi-start fit attempts down to…, Filter fit attempts by RMSE threshold. Parameters ---------- results :…, Filter fit attempts by minimum R² value. Parameters ---------- results :…, Select the valid-fit pool kept for aggregation. The absolute R² floor is the…, select_valid_fits() (+28 more)
+### Community 2 - "Reference Screen Rendering"
+Cohesion: 0.02
+Nodes (61): DyeAloneAssay, bounds_from_dye_alone(), fit_assay(), fit_linear_assay(), fit_measurement_set(), FitConfig, _record_data(), _replica_fit() (+53 more)
 
-### Community 3 - "Simulation Knob Model"
-Cohesion: 0.07
-Nodes (47): AssayType, Enumeration of all supported assay types. Each assay type has associated…, knobs_for(), _ParamSpec, Registry-driven knob model for the simulation applet. A *knob* is one live,…, Default slider range for a *condition* knob, derived from its default.…, Return the full live-knob list for *assay_type*: conditions ∪ parameters., slider_bounds() (+39 more)
+### Community 3 - "Fit Diagnostics Statistics"
+Cohesion: 0.03
+Nodes (35): BaseAssay, create_dba_host_to_dye(), AssayMetadata, get_metadata(), list_assay_types(), _excluded_reason(), _resolve_bounds(), _titrant_stock() (+27 more)
 
-### Community 4 - "Release Build and Science Docs"
+### Community 4 - "Theme and Figure Painting"
+Cohesion: 0.03
+Nodes (85): estimated_fit_count(), estimated_model_solves(), SensitivityConfig, SensitivityMode, _grid(), test_the_cost_of_a_sample_size_is_the_fit_count_of_the_run(), test_a_heatmap_axis_problem_names_the_span_beside_the_settings(), _assert_identical() (+77 more)
+
+### Community 5 - "Linearised Projected Fits"
+Cohesion: 0.03
+Nodes (85): is_shared(), SensitivityResult, fmt_param(), fmt_param_plain(), superscript(), tick_label(), _assay(), _axis_value() (+77 more)
+
+### Community 6 - "Input-Aware Fitting"
+Cohesion: 0.02
+Nodes (79): _nearer_bound(), _as_count(), _build_assay(), build_concentration_vector(), simulate_dataset(), simulate_signal(), simulate_species(), two_part_sd() (+71 more)
+
+### Community 7 - "IDA Assay Fitting Pipeline"
+Cohesion: 0.02
+Nodes (63): calculate_fit_metrics(), linear_regression(), fit_view(), _fitted_offsets(), _parameter_vector(), _record_assay(), _reproduces(), verify_imported_result() (+55 more)
+
+### Community 8 - "Export Multiple Dialog"
+Cohesion: 0.03
+Nodes (67): budget_of(), _density_ratio(), elasticities(), elasticity_perturbations(), homogeneity_sum(), homogeneity_tolerance(), identity_applies(), what_if() (+59 more)
+
+### Community 9 - "Input Uncertainty Specs"
+Cohesion: 0.03
+Nodes (38): _linearised(), _fixed_inputs(), cut(), reported(), result(), _fit_perturbed(), FittedParameters, _ka_text() (+30 more)
+
+### Community 10 - "Results CSV Export"
+Cohesion: 0.04
+Nodes (94): AssayType, _cochran_limit(), q(), replicate_outliers(), _make_gda_data(), _single_ka_setup(), _assay(), _compensated_bounds() (+86 more)
+
+### Community 11 - "Sensitivity Result Formatting"
+Cohesion: 0.03
+Nodes (83): at_edge(), AwareFit, AwareProfile, AwareResult, conflict(), _edges(), _excess(), fit_jacobian() (+75 more)
+
+### Community 12 - "Button and Checkbox Widgets"
+Cohesion: 0.03
+Nodes (84): KaInterval, _bump_profile(), _conflicted(), _crossings(), _pixel(), test_a_constant_its_bounds_fix_has_no_profile_plot(), test_a_drop_close_to_minus_100_percent_is_not_rounded_to_it(), test_a_fit_of_exact_inputs_has_the_one_reading_as_entered() (+76 more)
+
+### Community 13 - "Hidden Fits Tests"
+Cohesion: 0.03
+Nodes (22): ConditionalFit, _config_to_dict(), _finite_or_none(), parameters_on_bound(), test_the_status_bar_says_a_constant_on_an_end_of_its_search_box_is_not_limited_there(), _interval(), _replica(), _sample_fit_result() (+14 more)
+
+### Community 14 - "Menu and Popover Painting"
+Cohesion: 0.03
+Nodes (53): _flatness(), noise_law(), NoiseBasis, NoiseLaw, _read_share(), objective(), replicate_scatter(), _scatter() (+45 more)
+
+### Community 15 - "Variance Budget Computation"
+Cohesion: 0.03
+Nodes (19): decimal_text(), field_text(), parse_decimal(), parse_number(), times_ten(), AdditionsEntry, _count(), InputEntry (+11 more)
+
+### Community 16 - "Fit Result Container"
+Cohesion: 0.04
+Nodes (30): _add_grid_line(), apply_plot_theme(), axis_box(), fit_line(), _follow_ticks_with_grid(), update(), least_height(), px() (+22 more)
+
+### Community 17 - "Joint Confidence Region"
+Cohesion: 0.04
+Nodes (18): fmt_species(), Grid, _knobs(), Noise, Overlay, _ParamDefault, SimulationForm, SimulationProblem (+10 more)
+
+### Community 18 - "Ka Profile Intervals"
+Cohesion: 0.03
+Nodes (57): addition_noise_covariance(), AdditionDraws, _bootstrap_ratios(), conflict_added(), conflict_p_value(), conflict_reference(), conflict_test(), _count_runs() (+49 more)
+
+### Community 19 - "Painted Text and Axes"
+Cohesion: 0.04
+Nodes (50): AdditionError, ErrorModel, shared_key(), SharedSource, source_problems(), specs_to_dict(), validate(), default_worker_count() (+42 more)
+
+### Community 20 - "Noise Law Model"
+Cohesion: 0.03
+Nodes (13): Amount, binding_constants(), BindingForm, _bound_text(), BoundEntry, ConditionEntry, dye_alone_keys(), _entry() (+5 more)
+
+### Community 21 - "Simulation Settings"
+Cohesion: 0.04
+Nodes (53): InputSpec, SpecKind, specs_from_dict(), restate(), TestStatedUncertainty, demo_session(), test_a_waiting_conversion_is_made_against_the_condition_once_its_edit_is_finished(), _assert_spec() (+45 more)
+
+### Community 22 - "Profile Likelihood Fitting"
+Cohesion: 0.04
+Nodes (31): badge(), Callout, canvas_section(), _card_rule(), copyable(), ElidedLabel, EmptyState, _fill() (+23 more)
+
+### Community 23 - "Measurement Set Container"
+Cohesion: 0.04
+Nodes (17): diamond(), _focus_ring(), _menu_command(), _menu_separator(), MenuRow, paint_popover(), paint_raised(), paint_rich() (+9 more)
+
+### Community 24 - "Card and Label Widgets"
+Cohesion: 0.03
+Nodes (16): MeasurementSet, apply_preprocessing(), get_step(), PreprocessingStep, register_step(), ZScoreReplicaFilter, _perturbed_ms(), ProfileWorker (+8 more)
+
+### Community 25 - "Budget and Analysis Form"
+Cohesion: 0.04
+Nodes (60): HG2Assay, addition_loading(), perturb_titrant(), _require_rising(), test_the_readout_reads_the_profile_between_the_drawn_points(), test_a_source_common_to_every_concentration_widens_the_interval_by_its_own_sigma(), edge(), penalised() (+52 more)
+
+### Community 26 - "Validation Table Tests"
+Cohesion: 0.04
+Nodes (50): fake_run(), state_dilution(), _deliver_sensitivity(), _load(), _session(), _settle(), _start(), _state_an_uncertainty() (+42 more)
+
+### Community 27 - "Data Preprocessing Pipeline"
+Cohesion: 0.04
+Nodes (12): ConcentrationGrid, Field, FileCard, IntervalChart, LegendRow, OutlineButton, spaced_ticks(), font() (+4 more)
+
+### Community 28 - "Plot Appearance Settings"
 Cohesion: 0.05
-Nodes (52): build job (macOS/Linux/Windows matrix), Per-OS artifact packaging, publish_release job, PyInstaller bundle build step, Version drift guard (tag vs __version__), Build and Release workflow, F1 — _scale_factor classified units by .dimensionless, F2 — au given its own [signal] dimension (+44 more)
+Nodes (54): status_messages(), _assert_back(), _assert_hidden(), _curves(), _deliver(), _deliver_sensitivity(), _diluted_session(), _numbers() (+46 more)
 
-### Community 5 - "Multi-Export Dialog"
-Cohesion: 0.06
-Nodes (36): ExportMultipleDialog, Exception, Path, QDialog, QWidget, Consolidated multi-artefact export dialog. Lets the user pick which artefacts…, Pick artefacts, folder, and filename base; export in one click., _Row (+28 more)
+### Community 29 - "Parameter Summary Formatting"
+Cohesion: 0.03
+Nodes (41): ParamKind, _axis(), badge(), _count(), curve(), Curve, deviance(), failed_sentence() (+33 more)
 
-### Community 6 - "Flat Tab Bar"
-Cohesion: 0.07
-Nodes (29): ButtonPosition, _FlatCloseButton, FlatTabBar, FlatTabWidget, QLineEdit, QToolButton, Flat / minimal tab widgets — one reusable style for every tab in the app.…, Tab bar that keeps an optional inline "+" button after the last tab. (+21 more)
+### Community 30 - "DBA Assay Model"
+Cohesion: 0.03
+Nodes (38): AnalysisForm, _heatmap(), _plain(), test_a_fixed_seed_must_be_a_whole_number_the_analysis_accepts(), test_a_heatmap_axis_reaching_zero_at_its_span_blocks_the_run_naming_it_and_the_span(), test_a_heatmap_axis_stated_in_its_own_unit_against_a_zero_value_is_left_to_input_uncertainty(), test_a_new_run_going_is_said_only_where_run_state_shows(), test_a_run_stopped_during_its_elasticity_refits_shows_no_nan_and_says_only_that_it_stopped() (+30 more)
 
-### Community 7 - "MeasurementSet Writing"
-Cohesion: 0.06
-Nodes (33): DataFrame, In-memory container for multi-replica measurement data. MeasurementSet holds a…, Build a MeasurementSet from a long-form DataFrame. The DataFrame must contain…, _header_comment(), _iter_points(), Path, Writers that serialise a :class:`MeasurementSet` back to disk. These produce…, Yield ``(replica_idx, concentration, signal)`` tuples for every point. Includes… (+25 more)
+### Community 31 - "Dye-Alone Calibration Assay"
+Cohesion: 0.04
+Nodes (15): MeasurementReader, ResultWriter, format_channel_label(), save_results(), get_reader(), get_writer(), register_reader(), register_writer() (+7 more)
 
-### Community 8 - "Ensight Plate Reader"
-Cohesion: 0.06
-Nodes (28): EnsightReader, format_channel_label(), Any, DataFrame, ndarray, Path, PerkinElmer EnSight plate-reader CSV export parser. EnSight (Kaleido 3.x)…, Capture the few lines above the first 'Result for ...' block. (+20 more)
-
-### Community 9 - "Ensemble Collapse"
-Cohesion: 0.07
-Nodes (39): collapse(), describe(), describe_log10(), EnsembleResult, _mad(), _mean(), _median(), ndarray (+31 more)
-
-### Community 10 - "FitResult Serialization"
-Cohesion: 0.06
-Nodes (30): _config_to_dict(), Any, Convert to a JSON-safe dictionary. ``Quantity`` fields are converted to…, Reconstruct a ``FitResult`` from a dictionary. Parameters ---------- d : dict…, Serialize a FitConfig to a plain dict., Re-point *result* at a different valid fit from its pool. Mutates *result* in…, select_representative(), The per-replica aggregate must carry the flat pool of every valid trial from… (+22 more)
-
-### Community 11 - "MeasurementSet Container"
+### Community 32 - "Error Model Entry Form"
 Cohesion: 0.05
-Nodes (27): MeasurementSet, Any, ndarray, Quantity, Total number of replicas (active + dropped)., Number of currently active replicas., Number of concentration points per replica., Replica IDs currently marked active. (+19 more)
+Nodes (50): fit_profile(), rows(), q_min(), _make_ida_data(), test_ida_projection_residual_is_the_model_residual_with_dilution(), _demo_ms(), _hg2_ms(), _homoscedastic() (+42 more)
 
-### Community 12 - "Competitive Signal Models"
+### Community 33 - "Base Assay Class"
+Cohesion: 0.04
+Nodes (41): test_the_misfit_rate_is_named_by_the_test_that_ran(), addition_coverage(), addition_misfit(), addition_misstated(), agreement(), aware_coverage(), aware_coverage_by_entry_error(), before_after() (+33 more)
+
+### Community 34 - "User-Facing Labels"
+Cohesion: 0.03
+Nodes (20): AxisScale, Button, card_edge(), card_fill(), Figure, on_card(), _over(), primary_button() (+12 more)
+
+### Community 35 - "Validation Coverage Checks"
+Cohesion: 0.04
+Nodes (30): plot_appearance_note(), PlotAppearance, plot_appearance_default(), set_plot_appearance_default(), import_appearance(), import_results(), _read_results_file(), test_a_duplicate_session_takes_the_appearance_of_the_one_it_copies() (+22 more)
+
+### Community 36 - "Fit Diagnostics Serialization"
+Cohesion: 0.04
+Nodes (20): _in_file(), load_measurements(), test_import_of_a_file_written_before_the_arithmetic_marker_is_shown_as_stored(), test_import_of_a_released_per_replicate_file_says_why_its_numbers_changed(), _demo(), fits(), TestBMGDetection, TestBMGRoundTripAfterConcentrationFix (+12 more)
+
+### Community 37 - "Ensemble Statistics and Metrics"
+Cohesion: 0.03
+Nodes (19): _canonical_unit(), fmt_bound_estimate(), fmt_interval_html(), fmt_unit_html(), _interval_text(), plain_label(), replicate_summary(), _subscript() (+11 more)
+
+### Community 38 - "Validation Store Tests"
+Cohesion: 0.04
+Nodes (10): _more_sessions(), _open_window(), _action(), FittingMainWindow, released(), _Sidebar, UpdateCheckWorker, test_load_data_offers_the_demo_and_fills_the_empty_session_on_screen() (+2 more)
+
+### Community 39 - "Path Problem Geometry"
+Cohesion: 0.05
+Nodes (18): density(), _on_one_path(), _one_step_p(), _Point, _Problem, held(), held(), stacked() (+10 more)
+
+### Community 40 - "Confidence Verdict Rejections"
+Cohesion: 0.03
+Nodes (27): FittingSession, make_session(), build(), qapp(), session(), session(), boundary(), _broken() (+19 more)
+
+### Community 41 - "Dark Mode Appearance"
+Cohesion: 0.05
+Nodes (5): _edit(), edit(), _format_remaining(), _release(), retire()
+
+### Community 42 - "Dataset Loading"
+Cohesion: 0.05
+Nodes (41): Conflict, FitDiagnostics, MisfitTest, Verdict, verdict(), test_moved_inputs_the_test_did_not_reject_quote_the_test_not_a_bound(), test_moved_inputs_without_a_conflict_list_their_shifts_unflagged(), test_the_status_bar_names_the_test_a_rejected_model_failed_and_not_the_verdict() (+33 more)
+
+### Community 43 - "Shared and Addition Errors"
+Cohesion: 0.05
+Nodes (28): _again_on_display(), main(), _open_menu(), _point_at(), _pointer(), render(), render_all(), render_screen() (+20 more)
+
+### Community 44 - "1:2 Host-Guest Assay"
+Cohesion: 0.04
+Nodes (16): _clear(), ConfidenceView, gap(), gap(), _legend(), ProfileFigure, RegionFigure, _drawn_at() (+8 more)
+
+### Community 45 - "Validation Data Generation"
 Cohesion: 0.06
-Nodes (33): competitive_signal_point(), gda_signal(), ida_signal(), Compute signal for a single point in competitive binding equilibrium. Delegates…, Compute GDA signal across dye concentration range. In GDA (Guest Displacement…, Compute IDA signal across guest concentration range. In IDA (Indicator…, Forward models for molecular binding assays., linear_signal() (+25 more)
+Nodes (6): DownloadWorker, badge(), _os_label(), _pick_asset(), UpdateAvailableDialog, legend_marks()
 
-### Community 13 - "Per-Replica Fitting"
+### Community 46 - "Main Window Sessions"
+Cohesion: 0.05
+Nodes (31): test_a_change_in_how_a_row_is_generated_or_scored_retires_the_rows(), test_a_field_named_as_ignored_does_not_decide_the_exit_status(), test_a_field_one_run_writes_and_the_other_does_not_is_a_difference(), test_a_field_that_moved_is_named_with_its_case_and_seed(), test_a_half_written_line_costs_its_own_row_and_no_other(), test_a_key_only_one_run_holds_is_not_compared(), test_a_quantity_neither_run_could_produce_is_not_a_difference(), test_a_resumed_run_computes_only_the_missing_rows() (+23 more)
+
+### Community 47 - "Ka Grid Intervals"
+Cohesion: 0.06
+Nodes (38): _replicate_additions(), addition_signal_loading(), _basis(), _factors(), inflation(), joint_inflation(), paule_mandel(), excess() (+30 more)
+
+### Community 48 - "Measurement Set Tests"
+Cohesion: 0.05
+Nodes (43): appearance(), _contrast(), fusion(), _luminance(), restore_mode(), test_a_message_box_icon_stands_out_from_the_box_in_either_mode(), test_a_message_box_reads_in_either_mode(), test_the_mode_chosen_is_the_scheme_qt_draws_in_against_the_operating_system() (+35 more)
+
+### Community 49 - "Session Fit and Export Actions"
+Cohesion: 0.04
+Nodes (31): _note(), _row(), SettingsWindow, worker_label(), appearance_mode(), check_for_updates(), _choice(), concentration_unit() (+23 more)
+
+### Community 50 - "Session Editing and Status"
+Cohesion: 0.04
+Nodes (39): InputShift, test_a_conflict_lists_as_its_correction_only_the_inputs_it_judged(), test_moved_inputs_give_input_aware_beside_inputs_as_entered_with_one_power_of_ten(), test_moved_inputs_whose_test_could_not_run_say_they_were_not_tested_and_why(), _over_white(), _replicates_on_bound(), _show(), _shown_fits() (+31 more)
+
+### Community 51 - "Confidence View"
+Cohesion: 0.05
+Nodes (21): create_dba_dye_to_host(), DBAAssay, H2GAssay, X(), TestDBAQuantityConditions, _h2g(), test_dba_projection_residual_is_the_model_residual_with_dilution(), TestDBAFailFast (+13 more)
+
+### Community 52 - "GUI Layout Tests"
+Cohesion: 0.05
+Nodes (28): Dataset, _format_of(), _from_file(), _make_ms(), _slice_channel(), SourceFile, _unit_token(), _unreadable() (+20 more)
+
+### Community 53 - "Binding Conditions Entry"
+Cohesion: 0.06
+Nodes (13): _escape(), fmt_misfit(), fmt_shift(), verdict_sentence(), _diagnostics(), _f_test(), _runs(), _shift() (+5 more)
+
+### Community 54 - "Binding Help and Tests"
+Cohesion: 0.05
+Nodes (30): Budget, BudgetRow, baseline_fit(), heatmap_result(), ranged_result(), shared_source_result(), sobol_result(), stopped_result() (+22 more)
+
+### Community 55 - "Validation Scenario Grids"
+Cohesion: 0.04
+Nodes (34): _check_design_size(), _count_on_bound(), sobol_design(), sobol_indices_from_outputs(), sobol_indices_with_ci(), estimate_of(), quantities(), SobolEstimate (+26 more)
+
+### Community 56 - "Session Display State"
+Cohesion: 0.04
+Nodes (5): PlotHeader, ProgressLine, ReadoutCard, Segmented, Slider
+
+### Community 57 - "Reference Interval Validation"
+Cohesion: 0.04
+Nodes (31): test_a_row_of_stated_additions_carries_the_factor_each_interval_was_widened_by(), interval(), region(), replace_replicates(), test_a_cell_is_judged_against_its_own_cut_off(), test_a_cell_the_model_could_not_be_solved_in_is_outside_the_region(), test_a_connected_interval_covers_what_lies_between_its_edges(), test_a_ka_the_model_could_not_be_solved_at_is_not_accepted() (+23 more)
+
+### Community 58 - "Validation Run Jobs"
+Cohesion: 0.05
+Nodes (37): _dye_alone_help(), help_html(), section_html(), _concentration_keys(), _form(), test_a_binding_constant_is_entered_in_inverse_molar(), test_a_bound_set_from_code_is_the_very_number_it_was_written_from(), test_a_condition_that_cannot_be_used_is_named_and_reaches_no_fit_as_a_number() (+29 more)
+
+### Community 59 - "Conflict Verdict Sentences"
+Cohesion: 0.06
+Nodes (30): test_the_fit_is_told_the_addition_error_the_scenario_states_and_no_other(), test_an_id_names_exactly_one_scenario(), test_every_shared_source_case_states_the_same_model_the_entries_come_from(), test_the_input_aware_noise_law_grid_states_its_inputs_and_replicates_them(), Validation README, fit_measurement_set, addition_aware_grid(), addition_grid() (+22 more)
+
+### Community 60 - "Sobol Sensitivity Indices"
+Cohesion: 0.06
+Nodes (26): test_a_case_stops_only_once_every_check_reading_it_has_passed_as_well(), rows(), test_a_check_reads_only_the_cases_it_names(), test_a_family_is_pooled_over_the_seeds_every_one_of_its_cases_reached(), test_a_family_one_of_whose_cases_has_no_rows_is_not_published_as_the_family_s_rate(), test_a_filter_prints_the_matching_cases_and_says_that_it_did(), test_a_filter_that_matches_nothing_reads_no_rows_at_all(), test_a_filtered_check_that_reads_its_parent_whole_says_so_rather_than_naming_no_cases() (+18 more)
+
+### Community 61 - "Interval Inflation Factor"
+Cohesion: 0.06
+Nodes (3): _count(), EmptyView, _shortcut()
+
+### Community 62 - "Binding Form Model"
+Cohesion: 0.08
+Nodes (26): _equal(), TitrationData, TitrationPlot, _axes(), _many(), test_grey_draws_every_replicate_in_one_colour(), test_twelve_replicates_take_twelve_colours_and_the_next_ones_the_next_shape(), _data() (+18 more)
+
+### Community 63 - "Session Model State"
+Cohesion: 0.05
+Nodes (28): _overlay_data(), qapp(), test_every_painted_component_of_the_fitted_demo_gets_its_room_and_no_plot_header_is_cut(), _wait(), qapp(), test_every_menu_of_the_fitted_demo_fits_its_rows_and_its_window_and_marks_its_choice(), _wait(), settle() (+20 more)
+
+### Community 64 - "Interval Chart Widget"
+Cohesion: 0.06
+Nodes (26): stylesheet(), _close(), contrast(), _controls(), delta_e2000(), _ink(), _lab(), literals() (+18 more)
+
+### Community 65 - "Binding View"
+Cohesion: 0.06
+Nodes (26): export_results(), _colours(), _drawn_text(), _fitted(), _import(), _items(), _marks(), _painted() (+18 more)
+
+### Community 66 - "Sensitivity View Blocks"
+Cohesion: 0.08
+Nodes (7): _clear(), IndexLegend, SensitivityView, choose_source(), choose_target(), update(), _widget()
+
+### Community 67 - "Validation Scenario IDs"
+Cohesion: 0.06
+Nodes (9): _sample_dataframe(), _sample_measurement_set(), TestDataAccess, TestFingerprint, TestImmutability, TestReplicaManagement, TestSetConcentrations, TestToAssay (+1 more)
+
+### Community 68 - "Validation Statistics Ladder"
+Cohesion: 0.05
+Nodes (7): SessionModel, test_no_signal_reaches_an_edit_that_takes_no_argument_directly(), make_model(), build(), make_model(), build(), view()
+
+### Community 69 - "EnSight File Reader"
 Cohesion: 0.07
-Nodes (33): fit_measurement_set_per_replica(), _model_name_for_assay(), PerReplicaFitError, Derive a model name string from an assay instance. Each assay family declares…, Raised when per-replica fitting cannot produce any surviving fit. Carries a…, Fit every active replica independently and pool passing trials. Each active…, _make_ida_data(), Generate synthetic IDA data (Guest titrated into Host+Dye). (+25 more)
+Nodes (6): EnsightReader, _minimal_ensight(), _read_legacy_var_signal(), TestDispatch, TestParsing, TestSniffing
 
-### Community 14 - "BMG and XLSX Readers"
-Cohesion: 0.08
-Nodes (31): _extract_metadata(), _find_bmg_sheet(), _find_header_row(), is_bmg_workbook(), parse_bmg_workbook(), Any, DataFrame, BMG plate reader export parser. BMG CLARIOstar / FLUOstar / PHERAstar… (+23 more)
+### Community 70 - "Binding View Tests"
+Cohesion: 0.09
+Nodes (11): _common_fields(), fit_measurement_set_per_replica(), clean_pr_result(), _config(), _ida_conditions(), _ida_ms(), noisy_pr_result(), _replaced() (+3 more)
 
-### Community 15 - "Dye-Alone Linear Calibration"
-Cohesion: 0.08
-Nodes (26): DyeAloneAssay, Any, Dye-alone calibration data container. Attributes ---------- x_data : np.ndarray…, Return experimental conditions. Returns ------- Dict[str, Any] Empty dict for…, bounds_from_dye_alone(), fit_linear_assay(), FitResult, Whether the fit was successful (at least one passing fit). (+18 more)
-
-### Community 16 - "Simulation Noise Controls"
+### Community 71 - "BMG Workbook Parser"
 Cohesion: 0.07
-Nodes (25): _display_factor(), _labelled(), NoiseControl, _parse_floats(), QWidget, Reusable live controls for the simulation applet. These are generic and assay-…, Titrant setup: a maximum concentration (0 → max in N points), or an explicit…, Switch to a custom vector from Molar values (used on data import). (+17 more)
+Nodes (27): JointRegion, ProfileResult, ProfileSet, stepped(), _show(), test_a_fit_with_no_binding_constant_says_there_is_nothing_to_profile(), test_a_fit_with_no_profile_and_no_data_asks_for_the_data_before_the_fit(), test_a_profile_that_failed_says_why_in_plain_words_beside_the_readings() (+19 more)
 
-### Community 17 - "Distribution Export Dialog"
-Cohesion: 0.11
-Nodes (13): DistributionsExportConfig, QDialog, QWidget, Append one checkbox + HTML label to a shared single-row layout., Return ``width_in`` for a preset, or ``None`` for 'custom'. Height is no longer…, DPI input is meaningless for vector SVG; grey it out., Return value when the dialog is accepted. ``height_in`` is derived from…, Pick subplots, layout, dimensions, and format for the distributions image.… (+5 more)
+### Community 72 - "Fit and Import Actions"
+Cohesion: 0.06
+Nodes (24): _magnitude(), state_binding(), _tab_order(), test_a_condition_that_cannot_be_read_shows_no_number_under_input_uncertainty(), test_a_dye_alone_file_sets_the_signal_bounds_to_what_it_measured(), test_a_dye_alone_file_the_data_checks_refuse_is_named_with_the_refusal_itself(), test_a_stock_typed_in_its_field_reaches_the_fit_in_the_unit_shown(), test_each_bound_field_is_named_with_the_glossary_name_and_its_unit() (+16 more)
 
-### Community 18 - "MeasurementSet Tests"
-Cohesion: 0.08
-Nodes (18): DataFrame, Tests for MeasurementSet construction and behaviour., Raw data arrays are read-only after construction., Active mask management., iter_replicas, get_replica_signal, average_signal., Build a simple long-form DataFrame with known values., Yielded signals are views (not copies) into the underlying array., Dropping a replica must exclude it from the mean. _sample_dataframe gives… (+10 more)
+### Community 73 - "Jasco File Reader"
+Cohesion: 0.07
+Nodes (14): ExportMultipleDialog, _row(), export_batch(), ExportableArtefact, _data(), test_export_prefix_is_reused_only_for_the_same_dataset(), test_the_batch_export_writes_the_titration_of_fit_results(), dialog() (+6 more)
 
-### Community 19 - "Forward Simulation Core"
+### Community 74 - "Titration Simulation"
+Cohesion: 0.07
+Nodes (17): Criterion, _compare(), _list_cases(), _list_checks(), main(), _chance_fail(), _criterion_text(), _family() (+9 more)
+
+### Community 75 - "Input Uncertainty Controls"
+Cohesion: 0.05
+Nodes (21): id_digest(), test_a_field_that_changes_the_data_changes_the_id(), test_a_noise_floor_says_nothing_without_noise_that_grows_with_the_signal(), test_a_scenario_refuses_a_stock_that_says_nothing(), test_a_scenario_refuses_departing_replicates_that_are_not_a_minority(), test_every_case_of_a_check_has_its_own_id(), test_every_check_either_runs_cases_or_reads_another_checks_rows(), test_every_named_grid_keeps_the_ids_its_rows_are_stored_under() (+13 more)
+
+### Community 76 - "Saved Figure Tests"
+Cohesion: 0.07
+Nodes (12): IDAAssay, _diluted_data(), test_a_diluted_fit_with_a_shared_source_is_read_back_as_the_fit_it_was(), _wait_until(), test_a_replicate_the_baseline_left_out_enters_no_perturbed_fit(), batch(), _deliver_new_fit(), TestIDAQuantityConditions (+4 more)
+
+### Community 77 - "Reader Registry Protocol"
+Cohesion: 0.06
+Nodes (16): HelpWindow, _topic_style(), help_off_screen(), _plain(), test_each_settings_side_panel_is_explained_in_its_section(), test_every_link_to_the_help_raises_the_one_window_at_its_section(), test_every_section_uses_one_heading_convention(), test_every_section_with_a_demo_plot_ends_on_its_demo_ida_example() (+8 more)
+
+### Community 78 - "Measurements View"
 Cohesion: 0.10
-Nodes (35): _as_count(), _build_assay(), build_concentration_vector(), Any, ndarray, Forward simulation of titration data. This is the inverse of the fitting…, Construct an assay for forward evaluation over *x_vector* (M). Mirrors…, Evaluate an assay's forward model at *x_vector* from explicit parameters. Uses… (+27 more)
+Nodes (4): _caption(), _column(), SimulationView, _widget()
 
-### Community 20 - "Fit Summary Table"
+### Community 80 - "Dilution Recovery Fitting"
 Cohesion: 0.08
-Nodes (27): FitSummaryWidget, QWidget, Read-only display of ``FitResult`` statistics. Layout ------ -…, Populate the widget from a ``FitResult``. ``Estimate`` is the representative…, Pint HTML value with the trailing unit stripped (units have a column)., Merged 'central ± spread' cell (units stripped; shown in the Units column)., Merged '[min, max]' range cell., Offer Best, Median, Worst, and the sticky Selected representative. Best/Worst… (+19 more)
+Nodes (18): test_the_budget_row_estimates_the_quantities_it_labels(), test_the_budget_row_names_every_quantity_the_application_prints(), test_the_spread_left_without_a_source_is_read_off_the_first_order_index(), blocking_cases(), blocking_row(), budget_labels(), budget_row(), coverage_cases() (+10 more)
 
-### Community 21 - "Stepwise Binding Equilibria"
+### Community 81 - "Variable Projection Profiles"
+Cohesion: 0.07
+Nodes (18): _count_thresholds(), _ladder_by_paths(), test_a_case_that_is_exactly_nominal_is_failed_about_one_time_in_fifty(), test_a_coverage_rate_fails_only_when_the_draws_put_it_below_the_level(), test_a_coverage_rate_the_data_put_above_bradley_s_far_end_is_a_pass_called_conservative(), test_a_ladder_of_one_stage_is_one_look(), test_a_lower_limit_claim_is_the_same_rule_the_other_way_round(), test_a_test_at_the_5_per_cent_level_fails_only_when_it_rejects_too_often() (+10 more)
+
+### Community 82 - "Graph CI Workflow"
 Cohesion: 0.09
-Nodes (27): dba_species(), h2g_signal(), h2g_species(), hg2_signal(), hg2_species(), ndarray, Forward models for equilibrium binding assays. This module contains pure…, Solve for free-ligand concentration in a stepwise 1:2 (core·ligand₂) system. A… (+19 more)
+Nodes (4): JascoReader, _minimal_jasco(), TestParsing, TestSniffing
 
-### Community 22 - "Preprocessing and Plot Prep"
-Cohesion: 0.08
-Nodes (22): Data processing: containers, preprocessing, and plot helpers. Public API…, Plot data preparation helpers. Prepares structured data from a…, apply_preprocessing(), get_step(), PreprocessingStep, Any, Protocol, Minimalist preprocessing pipeline for MeasurementSet. Provides a tiny registry… (+14 more)
-
-### Community 23 - "Fitting Session Wiring"
-Cohesion: 0.08
-Nodes (12): FittingSession, One complete fitting workflow: data → preprocess → configure → fit → visualize.…, Set a manual tab name (double-click rename); empty reverts to auto., Resolve the tab title: custom name, else dataset stem, else 'Untitled'., Stem-only version of :meth:`_default_save_name` (no tag, no suffix)., Import fit results from JSON and replot., Show the consolidated multi-artefact export dialog., DataPanel announces a new plot-display unit — propagate to plot. (+4 more)
-
-### Community 24 - "Simulation Parameter Control"
+### Community 83 - "Session Lifecycle Tests"
 Cohesion: 0.10
-Nodes (13): _clamp(), ParameterControl, Current value in the base unit (M / M⁻¹ / au / au·M⁻¹)., Current value as a pint Quantity (for assay conditions)., Serializable knob state for settings save., (Re)build the maximum-concentration knob for a new assay's titrant., Short Unicode unit label for a static (non-selectable) unit., A single live knob: slider + labelled editable bounds + exact value. Internals… (+5 more)
+Nodes (18): theme(), _accent_pixels(), check_window(), _name(), open_menu(), open_sections(), openers(), problems() (+10 more)
 
-### Community 25 - "Assay Condition Fields"
+### Community 84 - "Results Serialization Tests"
 Cohesion: 0.09
-Nodes (19): ConditionField, Schema for one assay condition input field. Attributes ---------- key : str…, Quantity, Per-unit decimals via the shared policy in ``gui.widgets.numeric_inputs``., Spinbox paired with an optional unit selector. For fields with display choices…, Return value as a Quantity in the base unit (M or M⁻¹)., Set widget from a base-unit value., _UnitWidget (+11 more)
+Nodes (4): _InputRow, _SourceRow, UncertaintyView, test_every_control_locks_while_a_run_reads_the_statement()
 
-### Community 26 - "CSV Reader"
-Cohesion: 0.11
-Nodes (16): CsvReader, DataFrame, Path, True if every column name parses as a number (suggesting no header row)., Reader for CSV measurement files., Read a CSV measurement file. Parameters ---------- path : Path Path to input…, Series, CsvReader handles varied CSV dialects and headers. (+8 more)
+### Community 85 - "Build and Release Workflow"
+Cohesion: 0.05
+Nodes (36): concurrency, group, env, ANTHROPIC_API_KEY, ANTHROPIC_MODEL, GRAPHIFY_NO_BACKUP, PYTHONHASHSEED, default (+28 more)
 
-### Community 27 - "Parameter Scaling"
-Cohesion: 0.10
-Nodes (26): ParamScaler, ndarray, Rescale raw (lower, upper) bound tuples to tilded space., Return a tilded-parameter objective wrapping a raw-parameter one.…, Compute the affine rescaling factor for a parameter unit. Each component of…, Per-parameter affine rescaler derived from assay data. Attributes ----------…, Build a scaler from a ``BaseAssay`` instance. Raises ------ ValueError If the…, Raw parameters → tilded. (+18 more)
-
-### Community 28 - "DBA Assay"
-Cohesion: 0.09
-Nodes (19): create_dba_dye_to_host(), create_dba_host_to_dye(), DBAAssay, Any, ndarray, Quantity, DBA (Direct Binding Assay) data containers. DBA measures direct binding between…, Free host, free dye and host-dye complex (M) across the titration. (+11 more)
-
-### Community 29 - "Distribution Box Drawing"
-Cohesion: 0.11
-Nodes (19): _box_stats(), _log10_positive(), ndarray, PlotItem, ``log10`` of a strictly-positive pool, matching ``ensemble.describe_log10``. A…, Populate one PlotItem with the box-whisker distribution for *key*. Single…, Compute box-whisker statistics for a 1-D array., Populate one subplot with the RMSE or R² distribution over the pool. The strip… (+11 more)
-
-### Community 30 - "Bounds Panel Rows"
-Cohesion: 0.09
-Nodes (13): _BoundRow, BoundsPanel, _parse_sci(), Quantity, QWidget, Registry-driven parameter bounds editor. Auto-populates from…, Return custom Quantity bounds or None if all match defaults., Apply dye-alone–derived bounds to I0 and I_dye_free rows. (+5 more)
-
-### Community 31 - "Image Export Tests"
-Cohesion: 0.08
-Nodes (23): QImage, annotated_plot_widget(), fitted_dist_widget(), fixture, Tests for the consolidated image-export pipeline. Verifies: * single-plot PNG…, The composite PNG's width matches the request exactly; height comes from the…, A 2x2 layout with 3 selected keys exports as a valid composite PNG., ``derive_height_in`` returns a height that preserves the live cell aspect. (+15 more)
-
-### Community 32 - "Distribution Widget"
-Cohesion: 0.09
-Nodes (21): DistributionWidget, QWidget, Parameter keys of the currently displayed subplots, in order., Pixel size of a single live distribution subplot. This is the source of truth…, Height in inches that preserves live cell aspect for the chosen layout. With…, Emit representative_selected with the front-most clicked fit's index.…, Side-by-side box-whisker plots of fitted parameter distributions. One pyqtgraph…, pooled_result() (+13 more)
-
-### Community 33 - "Tab-Separated TXT I/O"
-Cohesion: 0.09
-Nodes (18): DataFrame, Path, Check if a row is a header row., Writer for tab-separated fit results., Write fit results as tab-separated text. Parameters ---------- results : dict…, Reader for tab-separated measurement files with multi-replica support., Read tab-separated measurement file. Handles multi-replica files where each…, TxtReader (+10 more)
-
-### Community 34 - "Update Download Worker"
-Cohesion: 0.09
-Nodes (16): DownloadWorker, Path, QThread, Background download worker — streams a URL to a local file with progress. Used…, Stream a URL to a local path, emitting progress in 64 KB chunks. Signals…, Request cooperative cancellation. Safe to call from the GUI thread. The chunk…, _os_label(), _pick_asset() (+8 more)
-
-### Community 35 - "Parameter Label Formatting"
-Cohesion: 0.11
-Nodes (16): _canonical_unit(), fmt_param(), fmt_unit_html(), fmt_unit_pretty(), HTML display labels for parameter names. Used by FitSummaryWidget and plot…, Format a unit string as abbreviated HTML with negative exponents. Pint's ``~H``…, Format a unit string as abbreviated Unicode with negative exponents. Like…, Map the signal unit's display alias ``a.u.`` to its parseable token ``au``.… (+8 more)
-
-### Community 36 - "Concentration Vector Helpers"
-Cohesion: 0.12
-Nodes (18): extract_concentrations_from_file(), ndarray, Path, Quantity, Helpers for saving, loading, and extracting concentration vectors.…, Save a concentration vector to a JSON file. Parameters ----------…, Read a concentration vector as a self-describing ``pint.Quantity``. Dispatches…, Load a data file via the I/O registry and extract its concentration grid. This… (+10 more)
-
-### Community 37 - "Z-Score Replica Filter"
-Cohesion: 0.11
-Nodes (16): Mark replicas as inactive if any point is a z-score outlier. Uses **robust…, Apply modified z-score filtering to *ms* in-place., ZScoreReplicaFilter, _ms_few_replicas(), _ms_with_outlier(), Tests for the preprocessing pipeline and z-score replica filter., Running filter twice doesn't crash or double-drop., Identical replicas (std=0) → no drops, no errors. (+8 more)
-
-### Community 38 - "Multi-File Replica Loading"
-Cohesion: 0.11
-Nodes (25): load_measurements_multi(), DataFrame, Load several measurement files and stack them as replicas. Each file is read…, DataPanel — file loading and concentration vector management., _jasco(), Tests for batch-loading several files as replicas…, Same file name in different folders → distinct replica IDs, no collision., A file that parses to a multi-channel frame is refused (single-curve only). (+17 more)
-
-### Community 39 - "Plot Widget Layout"
-Cohesion: 0.09
-Nodes (17): PlotWidget, ndarray, PlotItem, QWidget, Move the annotation to the emptiest slot, unless the user moved it. Once…, Re-place the annotation once the view range or size is real., Qt widget that renders ``prepare_plot_data()`` output via PyQtGraph. Parameters…, The underlying pyqtgraph PlotItem — used to x-link a second plot to this one. (+9 more)
-
-### Community 40 - "GDA Assay"
-Cohesion: 0.14
-Nodes (10): GDAAssay, Any, Return experimental conditions. Returns ------- Dict[str, Any] {'Ka_dye': ...,…, Guest Displacement Assay data container. Attributes ---------- x_data :…, Validate data and conditions., GDA assay accepts Quantity conditions with dimensional validation., TestGDAQuantityConditions, GDA constructor rejects invalid inputs. (+2 more)
-
-### Community 41 - "Results Text and CSV Export"
-Cohesion: 0.18
-Nodes (25): export_results_csv(), export_results_txt(), _fixed_width_table(), Path, Export fit results as a human-readable text report. Parameters ----------…, Plain-text row label; log twins are named ``log10(<key>)``., Render *rows* as space-padded columns sized to their widest entry. The first…, Export fit results as a tidy CSV — one row per reported parameter. Complements… (+17 more)
-
-### Community 42 - "Plot Style Widget"
-Cohesion: 0.11
-Nodes (18): PlotStyleWidget, QWidget, _qcolor_to_tuple(), Convert a QColor (or tuple) from ParameterTree to an (R, G, B, A) tuple., Style configuration panel backed by a PyQtGraph ParameterTree. Emits…, Set the x-axis display unit and emit ``style_changed``. The x-axis unit no…, Return a copy of the current style as a plain dict., Apply a style dict to the ParameterTree, updating all widgets. Parameters… (+10 more)
-
-### Community 43 - "Synthetic Test Fixtures"
-Cohesion: 0.09
-Nodes (25): dba_clean(), dba_noisy(), dye_alone_clean(), gda_clean(), gda_noisy(), ida_clean(), ida_noisy(), _make_dba_data() (+17 more)
-
-### Community 44 - "IDA Assay"
-Cohesion: 0.12
-Nodes (11): IDAAssay, Any, IDA (Indicator Displacement Assay) data container. In IDA, guest is titrated…, Return experimental conditions. Returns ------- Dict[str, Any] {'Ka_dye': ...,…, Indicator Displacement Assay data container. Attributes ---------- x_data :…, Validate data and conditions., IDA assay accepts Quantity conditions with dimensional validation., TestIDAQuantityConditions (+3 more)
-
-### Community 45 - "Fit Metrics and Dense Curves"
-Cohesion: 0.11
-Nodes (18): calculate_fit_metrics(), ndarray, Calculate RMSE and R² for a fit. Parameters ---------- y_observed : np.ndarray…, _dense_fit_curve(), ndarray, Quantity, Evaluate the forward model on a dense grid spanning the data range. Same…, Wrap optimizer float params into named Quantity dict. (+10 more)
-
-### Community 46 - "Scientific Axis Ticks"
-Cohesion: 0.13
-Nodes (20): _format_exponent_unicode(), Convert an integer exponent to Unicode superscript, e.g. 5 → '⁵', -3 → '⁻³'., AxisItem that formats tick labels with a shared exponent. When all tick values…, Update exponent, firing callback only on change. The callback guard (``exp !=…, ScientificAxisItem, _bottom_label(), _left_label(), Widget tests for PlotWidget — requires a QApplication. (+12 more)
-
-### Community 47 - "Data Panel Tests"
-Cohesion: 0.09
-Nodes (16): loaded_panel(), _multi_channel_frame(), multi_channel_panel(), fixture, Tests for the inline DataPanel concentration controls., A DataPanel set up as ``load_file`` would leave it for a 2-channel file., A DataPanel populated with a tiny three-point dataset (face values in M)., A loaded concentration vector honours its declared unit; a unit outside the… (+8 more)
-
-### Community 48 - "JASCO Reader"
-Cohesion: 0.15
-Nodes (11): JascoReader, JASCO Spectra Manager titration export reader. JASCO instruments (FP-8300…, Reader for JASCO Spectra Manager titration CSV exports., _minimal_jasco(), parametrize, Tests for the JASCO Spectra Manager CSV reader. Covers the parts of the format…, Real JASCO exports stack accessories — both must survive., Non-duplicate keys keep the plain-string value type. (+3 more)
-
-### Community 49 - "Main Window Shell"
-Cohesion: 0.15
-Nodes (4): FittingMainWindow, QMainWindow, Block until any in-flight update check finishes before closing. The startup…, Main application window: tab management + toolbar + menu routing. All fitting…
-
-### Community 50 - "Draggable Annotation Item"
-Cohesion: 0.10
-Nodes (14): _DraggableTextItem, Remember a user drag so later rebuilds stop re-placing the box., A ``TextItem`` that reports where the user dropped it. ``pg.TextItem`` has no…, Hand the drop position to *on_moved*, but only after a real move. A press whose…, QPointF, _draggable(), Auto-placement applies until the user moves the box; then it stays put., A click that moves nothing must leave auto-placement in charge. Reporting a… (+6 more)
-
-### Community 51 - "Assay Config Panel"
-Cohesion: 0.14
-Nodes (10): AssayConfigPanel, Any, QWidget, Registry-driven assay type selector and dynamic conditions form. A two-level…, Return conditions dict (values in base units) including implicit DBA mode., Programmatically select an assay (demo loader, tests). Selects the matching…, Fill the subtype combo with the assays in ``category`` (index 0 selected).…, Adopt a newly selected assay: rebuild the form/info and announce it. (+2 more)
-
-### Community 52 - "Replica Activation Panel"
-Cohesion: 0.13
-Nodes (10): _display_label(), ReplicaPanel — per-replica activation checkboxes., Rebuild the checkbox grid from current MeasurementSet state., Map a zero-based replica index to an A–Z display label. For indices 0–25…, Show one checkbox per replica and allow toggling active/inactive state. Auto-…, Populate checkboxes from MeasurementSet replica IDs., Re-read active states from the MeasurementSet (after preprocessing)., ReplicaPanel (+2 more)
-
-### Community 53 - "Plot Annotation Tests"
-Cohesion: 0.10
-Nodes (22): _annotation_rect(), _binding_plot(), _ka_line(), parametrize, A shown PlotWidget with a saturating titration and one fit annotated. The curve…, The Ka parameter line of the annotation., Each parameter reads 'Estimate (min, max)' over the accepted pool., A result with no stored pool shows the estimate and says why, not a fake range. (+14 more)
-
-### Community 54 - "DBA Forward Model"
-Cohesion: 0.11
-Nodes (14): dba_signal(), Compute DBA signal for host-dye equilibrium (H + D ⇌ HD). Delegates the…, Verify the forward models against equilibrium solutions computed by a different…, dba_signal (quadratic) agrees with a Brent solve of the dye balance., competitive_signal_point agrees with an fsolve of the full 3-species system…, Tests for the DBA (direct binding) forward model., HtoD with no host => all dye free; signal = I0 + I_dye_free * d0., Very high Ka_dye should drive binding to saturation. (+6 more)
-
-### Community 55 - "Fitting Workflow Diagram"
-Cohesion: 0.16
-Nodes (20): Aggregate Good Fits, Any Good Fits? (decision), Compute Final Model, Compute RMSE and R-squared, Fitting Workflow Flowchart, Filter Fits using RMSE and R-squared, Generate Multiple Parameter Sets, Initial Guess Available? (decision) (+12 more)
-
-### Community 56 - "Plot Image Export"
-Cohesion: 0.15
-Nodes (17): Dialog for saving the distributions plot as a composite PNG or SVG. The dialog…, Save the distributions composite as PNG or SVG. The export figure's aspect is…, export_plot_item(), export_scene(), _ext(), prepare_widget_for_offscreen_render(), Path, PlotItem (+9 more)
-
-### Community 57 - "Plot Style Application"
-Cohesion: 0.12
-Nodes (14): line_style_to_qt(), Map style string to Qt.PenStyle. Accepts both internal strings (``"solid"``,…, _ErrorBarSample, Any, Rebuild the draggable fit-summary overlay, then re-place it., Legend sample that renders an error-bar glyph instead of a line. pyqtgraph's…, Clear and redraw from a ``prepare_plot_data()`` dict. Parameters ----------…, Mutate existing plot items in-place with new style settings. Wired to… (+6 more)
-
-### Community 58 - "Data Panel Loading"
-Cohesion: 0.13
-Nodes (10): DataPanel, Load measurement data and edit the concentration vector inline. Signals -------…, Set the Display Unit combo without re-emitting if unchanged., Bring keyboard focus to the inline table. Public hook for the fit-time…, End-to-end load of the real EnSight fixture through ``load_file``., JASCO reader metadata must survive the load into MeasurementSet., Selecting several files in the import dialog stacks them as replicas., TestEnsightLoadIntegration (+2 more)
-
-### Community 59 - "Ensemble Statistics Tests"
-Cohesion: 0.11
-Nodes (9): Unit tests for the ensemble-collapse module. Pins the single-source collapse…, On a fixed dataset the two criteria agree by construction., When R² ties (e.g. all 0 for constant y, ss_tot==0), pick lowest RMSE., All eight keys, against arithmetic done by hand rather than by numpy. [1, 2,…, One sample → no dispersion defined; report 0, never NaN., log₁₀ stats must come from log₁₀(pool). The centre commutes (median), but the…, TestCollapse, TestDescribe (+1 more)
-
-### Community 60 - "I/O Reader Protocols"
-Cohesion: 0.15
-Nodes (14): MeasurementReader, Protocol, Protocol definitions for I/O readers and writers. This module defines the…, Protocol for reading measurement data files. Implementations must define: -…, Protocol for writing fit results. Implementations must define: - extensions:…, ResultWriter, CSV format reader for comma-separated measurement data. Supported formats…, TXT format reader and writer for tab-separated measurement data. File Format… (+6 more)
-
-### Community 61 - "Distribution Subplot Toggles"
-Cohesion: 0.12
-Nodes (10): Redraw all subplots from a FitResult's parameter_samples. One subplot per…, Plain-text label for a subplot's toggle checkbox., Rebuild the checkbox row when the key-set changes; else reflect state., Show/hide one subplot without re-rendering (no jitter/stat recompute)., Pick the stacked page: placeholder, all-hidden notice, or the plots., Update visual style (fonts, palette) from PlotStyleWidget., Reset to empty placeholder., Remove all data items AND the legend from a PlotItem. (+2 more)
-
-### Community 62 - "Reader Registry Dispatch"
-Cohesion: 0.19
-Nodes (8): get_reader(), Register a reader class for its supported extensions. Multiple readers may…, Get a reader instance for the given file path. Walks the registered candidates…, register_reader(), Tests for the content-sniffing reader registry. Covers the dispatch contract…, Default registrations (txt, csv, xlsx) survive the rewrite., TestRegistry, TestDispatch
-
-### Community 63 - "Update Check Wiring"
-Cohesion: 0.14
-Nodes (6): Set the window title to ``SupraSimFit <version> [suffix]``. Called once at…, Spawn an :class:`UpdateCheckWorker`. Parameters ---------- silent : bool…, Clear the worker reference and schedule the QObject for deletion. Must run…, QThread, Query GitHub ``/releases/latest`` for the configured repo. Signals -------…, UpdateCheckWorker
-
-### Community 64 - "Plot Color Constants"
-Cohesion: 0.18
-Nodes (10): Color constants and helpers for the plotting module., Return an RGBA tuple from an RGB tuple and optional alpha. Parameters…, rgba(), Box-whisker distribution plots for fitted parameters (pyqtgraph)., Style configuration widget using PyQtGraph ParameterTree., Main plot widget wrapping a PyQtGraph PlotWidget., Live speciation plot for the simulation applet. Shows the internal model…, Tests for gui.plotting.colors — no QApplication required. (+2 more)
-
-### Community 65 - "BaseAssay Contract Methods"
-Cohesion: 0.15
-Nodes (9): ndarray, Quantity, Compute predicted signal from parameters. Parameters ---------- params :…, Equilibrium speciation across ``x_data`` from the same solve as the signal.…, Compute residuals (observed - predicted). Parameters ---------- params :…, Compute sum of squared residuals (SSR) for optimization. Parameters ----------…, Get default parameter bounds as a name-keyed dictionary. Returns the…, Convert parameter array to named dictionary. Parameters ---------- params :… (+1 more)
-
-### Community 66 - "Plot Data Preparation"
-Cohesion: 0.26
-Nodes (8): prepare_plot_data(), Any, Gather plot-ready data from a MeasurementSet and optional fits. Parameters…, Tests for prepare_plot_data() — the MeasurementSet → plot dict bridge., _simple_fit_result(), _simple_ms(), TestPrepPlotDataFits, TestPrepPlotDataReplicas
-
-### Community 67 - "Bounds Resolution Helpers"
-Cohesion: 0.25
-Nodes (8): Merge user overrides with registry defaults -> named bounds dict., Convert parameter names -> positional indices for the optimizer., _resolve_bounds(), _resolve_log_scale(), _gda_assay(), Tests for pipeline helper functions: _resolve_bounds, _resolve_log_scale., TestResolveBounds, TestResolveLogScale
-
-### Community 68 - "GDA Forward Model"
-Cohesion: 0.14
-Nodes (10): ndarray, Quantity, GDA (Guest Displacement Assay) data container. In GDA, dye is titrated into a…, Free host, dye, guest and both complexes (M) across the dye titration., Compute predicted signal from parameters. Parameters ---------- params :…, gda_species(), Competitive speciation for GDA (dye titrated, guest fixed). Returns…, _noisy() (+2 more)
-
-### Community 69 - "JASCO Data Parsing"
-Cohesion: 0.19
-Nodes (9): Any, DataFrame, ndarray, Path, Split file into (header dict, data lines, extended-info sections)., Parse the bracketed-INI extended-info block into nested dicts. Real JASCO…, Parse two-column numeric data and cross-check against ``NPOINTS``., Convert the x column to M using the unit token in ``XUNITS``. JASCO writes… (+1 more)
-
-### Community 70 - "Species Speciation Plot"
-Cohesion: 0.18
-Nodes (9): _fmt(), QWidget, Compact concentration readout: 3 significant figures, no exponent clutter., A live, hover-readable equilibrium-speciation plot., SpeciesPlotWidget, The plot scales to the unit it is given, so it can match the signal plot's…, Dye-alone has no equilibrium, so the plot is blanked with a plain-language note., test_species_plot_honors_display_unit() (+1 more)
-
-### Community 71 - "Numeric Input Widgets"
-Cohesion: 0.16
-Nodes (10): format_number(), QLineEdit, Human-readable float: plain for O(1) magnitudes, scientific for the rest. Uses…, Single-float entry shown in adaptive/scientific notation. Preferred over…, Set the shown value from code without emitting ``value_changed``., SciLineEdit, Large magnitudes read as scientific notation; O(1) values stay plain., A user can type '1e8' — the field parses and reformats it, no zero-counting. (+2 more)
-
-### Community 72 - "Parameter Kind Units"
+### Community 86 - "Confidence View Tests"
 Cohesion: 0.17
-Nodes (12): ParamKind, Semantic identity of a fitted parameter. Dimensional analysis alone cannot…, Enum, Registry unit-lint and the signal-dimension invariant. These guard the "both"…, Every registered parameter carries an explicit ParamKind., Each parameter's ParamKind is dimensionally consistent with its unit. With ``au…, A parameter is a BINDING_CONSTANT iff it is sampled in log space., ``au`` is not dimensionless, so ``au/M`` cannot be read as ``1/M``. (+4 more)
+Nodes (24): test_the_image_tool_of_the_titration_saves_the_plot(), four_replicates(), _ancestors(), _assert_revealed(), _callout_action(), _disturb(), _link(), _placeholder_concentrations() (+16 more)
 
-### Community 73 - "Session UI Grouping"
-Cohesion: 0.22
-Nodes (8): _Grouped(), _GroupedPlain, _GroupedWithInfo, QGroupBox, QWidget, Thin wrapper that places an existing widget inside a QGroupBox., Plain wrapper around :class:`InfoGroupBox` exposing ``self.widget``., Factory: return a plain or info-bearing group-box wrapper.
+### Community 87 - "Uncertainty View Tests"
+Cohesion: 0.10
+Nodes (7): BindingView, _BoundRow, _caption(), _clear(), _ConditionRow, _grid(), _name()
 
-### Community 74 - "Simulation Window"
-Cohesion: 0.19
-Nodes (6): Open (or re-raise) the non-modal forward-simulation applet., QMainWindow, Interactive forward-simulation applet (non-modal)., SimulationWindow, Enabling noise puts N replicate scatter series alongside the model line., test_window_recompute_overlays_noisy_scatter()
+### Community 88 - "Session Export Actions"
+Cohesion: 0.10
+Nodes (25): held(), second(), _axis(), _column_rank(), _on_box(), reference_intervals(), bound_closes(), bounded() (+17 more)
 
-### Community 75 - "Release Version Check"
+### Community 89 - "Addition Error Validation"
+Cohesion: 0.06
+Nodes (35): runs-on, steps, strategy, jobs, build, publish_release, os, name (+27 more)
+
+### Community 90 - "Replica Signal Access"
+Cohesion: 0.09
+Nodes (6): HeatmapFigure, IndexChartView, paint_index_bar(), paint_whisker(), SampleHistogram, x_of()
+
+### Community 91 - "Z-Score Replica Filter"
+Cohesion: 0.10
+Nodes (20): _additions_only_fit(), _aware_fit(), _profile(), _show(), _shown(), _split_fit(), test_a_closed_end_far_below_the_others_never_reads_zero(), test_a_constant_with_no_interval_is_named_beside_the_one_drawn() (+12 more)
+
+### Community 92 - "Fit View Reproduction"
+Cohesion: 0.10
+Nodes (14): axis_text_problems(), check(), clashing_names(), cut_axis_text(), cut_headers(), cut_labels(), cut_sideways(), interactive() (+6 more)
+
+### Community 93 - "CSV File Reader"
+Cohesion: 0.08
+Nodes (14): _header_comment(), _iter_points(), write_measurements_csv(), write_measurements_txt(), build_artefacts(), _write_raw_csv(), _write_raw_txt(), _write_results_csv() (+6 more)
+
+### Community 94 - "Plot Zoom Navigation"
+Cohesion: 0.11
+Nodes (21): export_results_csv(), diagnostic_cells(), ends(), number(), _csv_rows(), _result(), test_csv_carries_both_intervals_and_what_the_diagnostics_say(), test_csv_carries_the_design_effect_of_each_interval_and_one_where_nothing_widened_it() (+13 more)
+
+### Community 96 - "Imported Result Verification"
+Cohesion: 0.09
+Nodes (11): _addition_loading(), _aware_params(), _diagnose(), _fit_weighted(), _misfit(), _point_weights(), _runs_covariance(), _wrap_params_as_quantities() (+3 more)
+
+### Community 97 - "Concentration Vector IO"
+Cohesion: 0.08
+Nodes (4): Checkbox, Dropdown, _rich_document(), rich_width()
+
+### Community 98 - "Tab-Separated Reader Writer"
+Cohesion: 0.08
+Nodes (22): top(), residual(), test_a_gap_inside_one_search_cell_is_reported_as_the_fixed_input_interval_reports_it(), test_an_accepted_stretch_inside_one_search_cell_extends_the_interval_as_far_as_the_fixed_input_one(), test_an_accepted_stretch_past_a_step_of_the_cut_off_is_inside_the_input_aware_interval_too(), _vanishing(), _grid_projection(), _independent_one_ka() (+14 more)
+
+### Community 99 - "Fit Results View"
+Cohesion: 0.10
+Nodes (8): _extract_metadata(), _find_bmg_sheet(), _find_header_row(), is_bmg_workbook(), parse_bmg_workbook(), XlsxReader, TestBMGParse, TestBMGParseSynthetic
+
+### Community 100 - "Main Window Views"
+Cohesion: 0.08
+Nodes (10): test_what_is_drawn_keys_the_measurement_and_what_is_stated_keys_the_case(), test_a_replicate_that_departs_from_the_rest_reaches_the_key_its_measurements_hang_on(), test_a_scenario_refuses_a_shared_source_it_cannot_carry(), test_a_shared_source_reaches_the_entry_stream_and_the_row_key(), test_leaving_the_stock_undeclared_keeps_the_titration_and_changes_the_fit(), test_the_dilution_of_a_titration_reaches_the_key_its_measurements_hang_on(), test_the_noise_structure_of_a_titration_reaches_the_key_its_measurements_hang_on(), _additions_token() (+2 more)
+
+### Community 101 - "Results File Provenance Checks"
+Cohesion: 0.11
+Nodes (5): GDAAssay, TestGDAQuantityConditions, _gda(), TestBaseAssayContracts, TestGDAFailFast
+
+### Community 102 - "Session Model Consistency Tests"
+Cohesion: 0.14
+Nodes (8): prepare_plot_data(), _noisy_ms(), _per_replicate_record(), _simple_fit_result(), _simple_ms(), TestMeanFollowsTheFittedReplicates, TestPrepPlotDataFits, TestPrepPlotDataReplicas
+
+### Community 103 - "Parameter Summary Reporting"
+Cohesion: 0.10
+Nodes (4): _as_float(), TxtReader, TxtWriter, TestTxtReader
+
+### Community 104 - "Background Sensitivity Runner"
+Cohesion: 0.09
+Nodes (18): FitCancelled, watchful_fit(), run(), watchful_sensitivity(), run(), window(), slow_fit(), fake() (+10 more)
+
+### Community 105 - "Help Window Text"
+Cohesion: 0.09
+Nodes (3): NavItem, SectionHeader, SessionSwitcher
+
+### Community 106 - "Measurement Identity Keys"
+Cohesion: 0.12
+Nodes (13): _assay(), _binary_free_host(), _competitive_free_host(), balance(), _decades_off(), _dye_signal(), _generate(), _stepwise_free_ligand() (+5 more)
+
+### Community 107 - "Concentration Data Validation"
+Cohesion: 0.11
+Nodes (13): load_measurements_multi(), _jasco(), test_channel_file_rejected(), test_duplicate_stems_disambiguated(), test_empty_paths_raises(), test_heterogeneous_declared_units_converted_before_stack(), test_mismatched_grid_rejected(), test_mismatched_point_counts_rejected() (+5 more)
+
+### Community 108 - "Multi-File Replicate Loading"
+Cohesion: 0.08
+Nodes (15): _cut_interval(), _interval(), edge(), _ka_grid(), _read_steps(), halve(), _scan_turns(), scan() (+7 more)
+
+### Community 109 - "Fit Result Serialization"
+Cohesion: 0.12
+Nodes (15): _per_replicate_result(), _renamed(), _replica(), _table_rows(), test_csv_counts_replicate_fits_that_ran_to_a_bound_and_leaves_them_out_of_the_statistics(), test_csv_replicate_columns_come_from_the_replicates_own_fits(), test_reports_of_an_imported_fit_name_its_replicates_as_fit_details_does(), test_the_replicate_table_writes_a_p_value_at_either_end_as_its_bound() (+7 more)
+
+### Community 110 - "Empty States and Demo"
+Cohesion: 0.08
+Nodes (4): projectable(), _problem_list(), Refusal, test_before_an_analysis_sensitivity_names_only_the_steps_still_to_take()
+
+### Community 111 - "Concentration Grid Editing"
+Cohesion: 0.11
+Nodes (13): Place, Change, _cue(), _fitted(), _same(), session(), test_fit_results_and_plot_appearance_draw_one_plot_whatever_the_replicate_display(), test_measurements_draws_the_same_points_raw_with_no_curve() (+5 more)
+
+### Community 112 - "Slider Knob Scaling"
+Cohesion: 0.12
+Nodes (5): end_text(), Knob, _three_figures(), unit_text(), _KnobRow
+
+### Community 113 - "GUI Layout Rule Checks"
+Cohesion: 0.08
+Nodes (15): test_a_results_file_carries_what_widened_the_interval_back_into_the_report(), test_txt_report_does_not_ask_for_more_data_where_the_model_has_no_solution(), test_txt_report_log_row_is_the_interval_read_on_a_log_scale(), test_txt_report_names_the_conditions_as_the_panel_does_in_the_units_it_reads_them_in(), test_txt_report_of_a_file_without_diagnostics_claims_none(), test_txt_report_of_a_fit_of_one_signal_has_no_replicate_table(), test_txt_report_of_a_fit_with_constant_totals_says_nothing_about_dilution(), test_txt_report_puts_the_interval_beside_the_estimate() (+7 more)
+
+### Community 114 - "GUI Render Test Helpers"
+Cohesion: 0.09
+Nodes (13): coverage_rows(), jobs(), test_a_case_that_fails_at_the_first_stage_goes_on_to_the_next(), test_a_case_whose_rate_has_passed_stops_where_it_is(), test_a_job_that_dies_is_stored_as_an_error_under_its_own_key(), test_a_one_step_null_case_can_fail_alone_and_pass_only_in_its_pooled_row(), test_a_pool_that_never_finishes_a_row_ends_the_run_rather_than_looping(), test_a_run_takes_the_cases_whose_id_one_expression_matches() (+5 more)
+
+### Community 115 - "Value and Interval Formatting"
+Cohesion: 0.11
+Nodes (5): extract_concentrations_from_file(), read_raw_concentrations(), save_concentration_vector(), TestConcentrationRoundTrip, TestExtractConcentrations
+
+### Community 116 - "Simulation View"
+Cohesion: 0.11
+Nodes (15): _data(), _import(), _shown(), test_a_dilution_difference_without_data_reads_as_a_sentence(), test_import_of_a_file_without_a_replicate_record_names_the_selection_when_refused(), test_import_of_a_fit_made_on_the_loaded_data_is_shown_unchanged(), test_import_of_an_older_per_replicate_file_recomputes_its_quality_on_the_used_replicates(), test_import_of_results_that_cannot_be_checked_on_the_loaded_data_says_so() (+7 more)
+
+### Community 117 - "Simulation Plots and Overlay"
+Cohesion: 0.13
+Nodes (4): menu(), PlotAppearanceView, body(), _widget()
+
+### Community 119 - "Update Check Lifecycle Tests"
+Cohesion: 0.10
+Nodes (14): _input_aware_result(), _prose(), test_a_split_conditional_interval_is_marked_in_both_exports(), test_the_report_of_an_imported_result_says_what_the_fit_said(), test_the_test_readings_wrap_to_the_report_s_margin_under_their_column(), test_txt_report_gives_the_verdict_with_both_misfit_tests_and_the_conflict(), test_txt_report_leads_the_diagnostics_with_the_verdict_in_a_few_words(), test_txt_report_of_a_file_without_intervals_says_why_there_are_none() (+6 more)
+
+### Community 120 - "Fit Cancellation Test Stubs"
+Cohesion: 0.10
+Nodes (7): SensitivityRunError, SensitivityWorker, test_worker_delivers_a_held_back_count_as_soon_as_a_cancel_is_seen(), run(), test_worker_reports_an_unexpected_failure_in_plain_words(), written(), test_worker_throttles_progress_but_never_drops_the_last_count()
+
+### Community 122 - "Session Model Rule Tests"
+Cohesion: 0.13
+Nodes (8): _case(), compute(), _error_row(), _execute(), _ladder(), _one_pool(), run(), TimeLimit
+
+### Community 124 - "Replicate Outlier Detection"
+Cohesion: 0.10
+Nodes (3): session_model(), test_a_copy_of_a_session_carries_its_simulation_settings(), window()
+
+### Community 125 - "Update Check and Download"
+Cohesion: 0.12
+Nodes (10): checks(), dialogs(), _ScriptedCheck, _settle(), _SlowToEnd, test_a_check_that_reported_is_deleted_only_once_its_thread_has_ended(), test_a_finished_check_lets_go_of_itself_and_not_of_the_check_that_replaced_it(), test_asking_for_a_check_while_one_is_running_says_so() (+2 more)
+
+### Community 126 - "Download Worker Dialog"
+Cohesion: 0.14
+Nodes (3): TestFitViewAtMovedInputs, signal(), TestTheParametersTheLackOfFitTestCounts
+
+### Community 127 - "Session Copy and Cancellation"
+Cohesion: 0.10
+Nodes (10): fmt_value(), headline_interval(), number(), fmt(), shared_power(), Marker, _reading_marker(), number() (+2 more)
+
+### Community 129 - "Analysis Configuration and Simulation"
+Cohesion: 0.17
+Nodes (11): _button(), _offered_folders(), _on_screen(), test_a_save_offers_the_folder_of_the_data_it_was_made_from(), test_every_empty_view_offers_load_data_and_the_demo_and_draws_no_bare_axes(), test_no_view_says_there_is_no_analysis_while_it_runs(), test_no_view_says_there_is_no_fit_while_the_fit_runs(), test_the_demo_action_loads_and_fits_in_the_same_session() (+3 more)
+
+### Community 130 - "Validation Check Rows"
+Cohesion: 0.12
+Nodes (6): concentration_problem(), at(), _molar_text(), _no_measurements(), _whose(), InvalidData
+
+### Community 131 - "Reference F-Test Profiles"
+Cohesion: 0.14
+Nodes (5): drop(), commit(), SliderEnd, commit(), SliderEndOutline
+
+### Community 132 - "Dropdown Widget"
+Cohesion: 0.13
+Nodes (5): _Boundary, install_exception_hook(), log_dir(), unexpected(), launch()
+
+### Community 133 - "Session Data and Replicates"
+Cohesion: 0.13
+Nodes (10): _stepwise(), test_csv_carries_the_one_step_p_on_the_second_constant_and_the_reference_of_the_misfit_test(), test_csv_names_the_f_reference_and_leaves_it_blank_for_the_runs_test(), test_txt_report_names_the_bound_a_side_rests_on_instead_of_reporting_a_limit(), test_txt_report_of_a_dye_alone_calibration_has_no_noise_line(), test_txt_report_of_a_fit_that_took_the_inputs_as_entered_has_one_interval(), test_txt_report_of_a_result_that_records_no_law_says_so(), test_txt_report_says_a_lack_of_fit_p_value_was_simulated_where_it_was() (+2 more)
+
+### Community 134 - "Titration Data and Plot Axes"
+Cohesion: 0.14
+Nodes (10): _settings_at_end(), test_add_files_adds_replicates_to_the_session_on_screen(), test_duplicate_opens_a_session_stating_everything_the_original_states_and_holding_no_results(), test_loading_into_a_new_session_and_choosing_no_file_leaves_the_sessions_as_they_were(), test_the_number_shortcuts_reach_the_sessions_in_order(), test_the_side_panel_toggle_hides_the_side_panel_of_every_view(), test_the_view_on_screen_is_kept_across_sessions_and_its_selection_holds(), window() (+2 more)
+
+### Community 137 - "Session Closing Tests"
+Cohesion: 0.13
+Nodes (7): _evaluate(), test_a_batch_over_worker_processes_leaves_this_process_uncapped(), test_a_job_that_fails_outright_stops_the_batch_at_once_in_plain_words(), test_a_stop_is_answered_while_the_pool_is_still_starting(), test_a_stopped_batch_drops_the_fits_it_had_queued(), test_a_worker_started_under_the_cap_inherits_it(), _thread_limits()
+
+### Community 138 - "Main Window Tests"
+Cohesion: 0.15
+Nodes (9): _two_ka_per_replica(), _fitted(), saved(), session(), _svg_text(), test_a_saved_fit_carries_the_legend_the_curve_and_the_summary(), test_a_saved_fit_of_two_binding_constants_states_both(), test_measurements_saves_the_raw_titration_with_its_legend_and_no_fit() (+1 more)
+
+### Community 139 - "Units and Fit Pipeline Design"
+Cohesion: 0.17
+Nodes (16): Binding model view, Fit results view, Help window, Input-aware, Input uncertainty view, Inputs as entered, Ka confidence view, Measurements view (+8 more)
+
+### Community 140 - "Fit Worker Cleanup Tests"
+Cohesion: 0.15
+Nodes (3): menu_html(), MenuColumns, shortcut_text()
+
+### Community 142 - "Shared Error Sources"
+Cohesion: 0.18
+Nodes (4): is_newer(), newest_release(), test_a_beta_build_is_offered_the_newest_published_release_beta_or_stable(), TestIsNewer
+
+### Community 143 - "Budget Validation Cases"
+Cohesion: 0.16
+Nodes (3): test_the_primary_action_offers_stop_while_a_fit_runs(), test_a_stopping_run_says_so_on_the_status_bar_and_not_its_counts(), test_new_data_discards_a_run_still_going()
+
+### Community 144 - "Conditional Fit Results Tests"
+Cohesion: 0.14
+Nodes (6): _live_texts(), test_no_live_text_names_machinery_the_app_does_not_have(), test_the_architecture_table_names_every_pipeline_module(), test_the_documents_name_the_fit_the_app_performs(), test_the_scan_reaches_the_texts_a_reader_and_the_program_depend_on(), test_the_validation_readme_lists_every_check_with_its_claim_and_criterion()
+
+### Community 145 - "Datasets and Design System"
 Cohesion: 0.21
-Nodes (8): is_newer(), Background check for newer SupraSimFit releases on GitHub. Queries the GitHub…, Return True if *remote_tag* represents a strictly newer version than *local*.…, parametrize, Tests for :func:`gui.update_check.is_newer`. Pure-function tests — no GitHub…, Behaviour of ``is_newer(remote_tag, local)``., Malformed remote tags must not raise — treat as 'not newer'., TestIsNewer
+Nodes (4): qapp(), demo(), _free_dropped_widgets(), qapp()
 
-### Community 76 - "IDA Species Grid"
+### Community 147 - "Results Export and Import"
+Cohesion: 0.18
+Nodes (4): readout_value(), species_groups(), qapp(), test_the_help_examples_are_the_numbers_demo_ida_shows()
+
+### Community 148 - "Files Table Widget"
+Cohesion: 0.19
+Nodes (6): _laid_out_width(), _shown_text(), test_a_shared_source_named_in_one_long_word_is_shown_whole(), test_fit_details_fit_the_side_panel_at_its_least_width_beside_the_scroll_bar(), test_the_titration_header_keeps_its_room_with_several_fits_shown(), _window()
+
+### Community 149 - "Species Readout Widget"
+Cohesion: 0.19
+Nodes (6): _holding(), _inconsistencies(), _signals(), test_an_edit_is_said_once(), test_every_notification_finds_the_model_consistent(), test_no_view_raises_and_each_draws_once()
+
+### Community 151 - "Input-Aware Documentation Tests"
+Cohesion: 0.18
+Nodes (4): icon(), pixmap(), svg(), test_every_icon_is_valid_svg()
+
+### Community 153 - "Slider Widget"
+Cohesion: 0.20
+Nodes (4): FitWorker, test_a_worker_failure_names_the_step_and_the_log(), test_a_fit_the_pipeline_refuses_is_reported_in_its_own_words(), raising()
+
+### Community 154 - "Titration Plot Widget"
 Cohesion: 0.17
-Nodes (10): ndarray, Quantity, Free host, dye, guest and both complexes (M) across the guest titration., Compute predicted signal from parameters. Parameters ---------- params :…, _competitive_species_grid(), competitive_species_point(), ida_species(), Equilibrium speciation for one point of the competitive H/D/G system. Core… (+2 more)
+Nodes (4): test_a_scenario_refuses_an_input_its_assay_does_not_have(), test_the_error_model_carries_the_specs_and_the_shared_sources_the_scenario_states(), range_spec_grid(), SpecEntry
 
-### Community 77 - "Initial Guess Generation"
-Cohesion: 0.26
-Nodes (5): generate_initial_guesses(), ndarray, Generate random initial parameter guesses within bounds. Parameters ----------…, When lower bound is 0, log-scale falls back to linear (no log10(0) crash)., TestGenerateInitialGuesses
+### Community 155 - "Lack-of-Fit Parameter Tests"
+Cohesion: 0.18
+Nodes (11): DBA host-to-dye titration data, Dye-alone calibration data, GDA titration data, IDA titration data, Data meta data readme, Dye-alone linear fit results, SupraSimFit design system, One meaning per colour principle (+3 more)
 
-### Community 78 - "Session Export Actions"
-Cohesion: 0.17
-Nodes (6): Build a default save filename based on the loaded dataset's stem. Falls back to…, Export current fit results to JSON., Export current fit results as a human-readable text report., Export current fit results as a machine-readable CSV table., Save the current plot as PNG or SVG., Save the distributions plot as a composite PNG with a layout picker.
+### Community 156 - "Per-Replicate Fit Recovery"
+Cohesion: 0.18
+Nodes (11): Bates & Watts 1988, BindFit, F-Test Profile Confidence Interval, Joint Confidence Region of Two Constants, Profile of Association Constant, Raue et al. 2009, Buehler 1959, Closed-Interval Coverage Judgement (+3 more)
 
-### Community 79 - "Axis Label Composition"
-Cohesion: 0.20
-Nodes (6): Update default axis names (and optionally the y-unit). The current overrides in…, Set an axis label, appending ×10ⁿ if *exp* is not None., Compose ``"<name> [<unit>]"`` using *override* if non-empty. The override is…, Update y-axis label reactively when the exponent changes during paint., Update x-axis label reactively when the exponent changes during paint., Set axis labels with exponent suffix if known. Exponents may be stale on the…
+### Community 157 - "Uncertainty Spread Bars"
+Cohesion: 0.18
+Nodes (11): Cochran 1941, Design Effect Widening of the Cut-Off, Hadi & Simonoff 1993, Paule & Mandel 1982, Rao & Scott 1984, Replicates Averaged, Not Pooled, Replicate Test (Forward Search and Cochran's Test), addition-coverage check (+3 more)
 
-### Community 80 - "Speciation Contracts"
-Cohesion: 0.32
-Nodes (11): parametrize, Species-level contracts for the forward models. The simulation applet plots the…, _sig(), _sp(), test_dba_species_close_mass_balance_and_rebuild_signal(), test_dye_alone_species_is_the_titrant(), test_gda_species_close_mass_balance_and_rebuild_signal(), test_h2g_species_close_mass_balance_and_rebuild_signal() (+3 more)
-
-### Community 81 - "Core and I/O Public API"
-Cohesion: 0.20
-Nodes (8): Core domain logic for molecular binding assay fitting. Main entry points: -…, Path, Minimal I/O module for measurement data and fit results. Public API ----------…, Save fit results to file. Parameters ---------- results : dict Fit results…, save_results(), TxtWriter correctly serializes fit results., save_results() public API works end-to-end., TestTxtWriter
-
-### Community 82 - "Pint Unit Architecture"
-Cohesion: 0.20
-Nodes (11): F3 — silent uM fallback in plot x-unit scaling, F7 — custom bounds converted to canonical unit before .magnitude, Runtime unit validation at boundary crossings, Explicit .to(target) conversion, never to_base_units(), Float-only numeric core (benchmarked), No silent unit fallbacks (anti-pattern checklist), The canonical normalization boundary table, Self-describing I/O and the M unit contract (+3 more)
-
-### Community 83 - "App Launch Entry Point"
-Cohesion: 0.24
-Nodes (8): _app_icon_path(), launch(), FittingMainWindow — thin shell managing tabbed fitting sessions., Block non-focused spinboxes from swallowing wheel events. Qt's event-filter…, Locate the bundled app icon for both source runs and PyInstaller bundles., Entry point — create the QApplication and launch the main window., _SpinBoxWheelRedirect, QObject
-
-### Community 84 - "Assay Type Selector"
-Cohesion: 0.29
-Nodes (4): AssayTypeSelector, QWidget, Two dependent combos: assay *category* then *subtype*. Signals -------…, Programmatically select an assay, emitting ``assay_type_changed`` once.
-
-### Community 85 - "Concentration Table Editing"
-Cohesion: 0.20
-Nodes (4): _fmt_cell(), Format a float for the concentration table — short, scientific when needed., Return the token in ``UNITS`` whose pint unit matches ``units``. Matched by…, Write the face-value buffer into the current MeasurementSet and announce it.
-
-### Community 86 - "Fit Config Panel"
+### Community 158 - "Word-Breaking Label"
 Cohesion: 0.25
-Nodes (5): FitConfigPanel, QWidget, Editor for :class:`~core.pipeline.fit_pipeline.FitConfig` parameters. Signals…, Row: [enable checkbox] [factor spinbox] [info] for the optional trim., Wrap ``widget`` in an HBox together with a trailing info button. The spinbox…
+Nodes (3): _Accepter, _Fallback, _Rejecter
 
-### Community 87 - "Registry Test Doubles"
-Cohesion: 0.25
-Nodes (6): _Accepter, _Fallback, DataFrame, Path, No can_read → always-accepting fallback., _Rejecter
-
-### Community 88 - "Species Label Formatting"
-Cohesion: 0.20
-Nodes (7): fmt_species(), Return a concentration label for a species, e.g. ``HG2`` → ``[HG₂]``.…, _m_to(), ndarray, Redraw one line per species (concentrations in M) versus the titrant, shown in…, Clear the plot and show *message* (e.g. dye-alone has no speciation)., Pint-derived M→display multiplier for a concentration unit (single source of…
-
-### Community 89 - "Single-File Channel Loading"
+### Community 159 - "Fit Config Serialization"
 Cohesion: 0.24
-Nodes (4): Load a single file: parse → build the MeasurementSet → emit. No modal dialog…, Build a MeasurementSet from a single-channel frame, forwarding the…, Return the single-channel sub-frame for *channel*, attrs preserved., Rebuild the MeasurementSet for the newly selected channel in-memory. The…
+Nodes (5): _bounded_solve(), _rank(), test_the_reference_counts_in_n_minus_p_only_what_its_best_fit_fitted(), test_the_reference_counts_no_binding_constant_its_best_fit_left_on_a_bound_of_the_box(), test_the_reference_cuts_a_one_ka_profile_at_the_plain_f_test_where_its_fit_pins_a_coefficient()
 
-### Community 90 - "BaseAssay Fail-Fast Tests"
-Cohesion: 0.20
-Nodes (6): Base assay properties and methods work correctly., Assay exposes correct parameter_keys from registry., params_to_dict maps array values to parameter names., Residuals = observed - predicted, hand-computed for a linear model. slope=1e8,…, SSR hand-computed: 0² + 10² + (-10)² = 200., TestBaseAssayContracts
+### Community 160 - "Result Mismatch Notes"
+Cohesion: 0.24
+Nodes (5): test_a_pooling_row_carries_the_three_intervals_its_table_reads(), test_a_row_without_a_reference_carries_the_keys_of_the_question_it_was_asked(), agreement_row(), pooling_row(), _row()
 
-### Community 91 - "Plot Style Templates"
+### Community 161 - "Conditions Form Layout"
 Cohesion: 0.22
-Nodes (7): Save current plot style settings to a JSON file., Load plot style settings from a JSON file., load_style_json(), Path, Save a style dict to a JSON file. Parameters ---------- style : dict As…, Load a style dict from a JSON file. Parameters ---------- path : str or Path…, save_style_json()
+Nodes (10): Pint units audit, au = [signal] dimension fix, core/units.py (reference), core/pipeline/fit_pipeline.py (reference), core/optimizer/scaling.py _scale_factor (reference), test_registry_units.py (reference), Pint practical reference, Never to_base_units for concentration (+2 more)
 
-### Community 92 - "Simulation Settings I/O"
-Cohesion: 0.28
-Nodes (7): load_simulation_settings(), Any, Path, Save / load simulation applet settings as JSON. The settings dict (from…, Write *state* (from :meth:`SimulationPanel.state`) to a JSON file., Read a settings dict previously written by :func:`save_simulation_settings`., save_simulation_settings()
+### Community 163 - "Fit Refusal Messages"
+Cohesion: 0.27
+Nodes (3): side(), _SidePanel, _View
 
-### Community 93 - "Sidebar Scroll Area"
-Cohesion: 0.36
-Nodes (4): Vertically-scrolling sidebar whose width follows its content. A plain…, _SidebarScrollArea, QScrollArea, QSize
+### Community 165 - "Simulated Truth Conditions"
+Cohesion: 0.20
+Nodes (4): store(), results(), code_copy(), results()
 
-### Community 94 - "Multi-File Load Dialog"
+### Community 166 - "Plot Zoom and Pan"
+Cohesion: 0.24
+Nodes (4): _figures(), margins(), test_a_figure_head_too_narrow_for_its_legend_puts_it_under_the_title_at_the_right(), test_every_saved_figure_has_the_one_margin_round_its_head_and_plots()
+
+### Community 168 - "Test Store Fixtures"
+Cohesion: 0.20
+Nodes (5): facts(), test_a_closed_interval_that_misses_the_truth_is_counted_over_every_fit(), test_a_closed_lower_edge_of_the_second_constant_above_the_truth_is_counted_whatever_the_upper_side_does(), test_the_coverage_of_a_weighted_fit_is_split_by_how_far_its_weights_spread(), test_the_one_step_null_judges_a_second_constant_closed_below()
+
+### Community 169 - "Replicate Statistics Round Trip"
+Cohesion: 0.22
+Nodes (4): _rest_coefficients(), _rest_on_bounds(), test_a_constant_rests_on_its_bound_only_where_the_objective_there_is_no_higher_than_where_the_search_stopped(), rest()
+
+### Community 170 - "Interval Widening Reasons"
 Cohesion: 0.25
-Nodes (5): _build_file_filter(), Load one or more measurement files. From the dialog the user may select several…, Stack several files as replicas in one MeasurementSet. Replica labels come from…, Fill the channel combo from the loaded frame; disable if ≤1 channel., Build QFileDialog filter string from registered I/O readers.
+Nodes (9): Random Error of Each Titrant Addition, Dilution of Fixed Totals by Titrant Stock, Scrambled Sobol' Blocks with Jackknife SE, Scaling Identity and Elasticities, Shared Error Sources, Sobol' 2001, Sobol' Variance Decomposition, dilution-coverage check (+1 more)
 
-### Community 95 - "Session Layout Guards"
+### Community 171 - "Parameter Bound Entry"
+Cohesion: 0.33
+Nodes (4): _heatmap(), _ida_ms(), test_a_run_is_not_refused_because_the_interval_of_a_fit_would_be(), test_the_run_starts_from_the_fit_at_the_inputs_as_entered()
+
+### Community 172 - "Sidebar and Status Bar"
+Cohesion: 0.28
+Nodes (6): fake_fit(), test_run_intervals_leave_out_rows_without_a_fit(), fake_fit(), log_ka(), outputs(), test_sobol_indices_split_the_variance_of_log_ka()
+
+### Community 173 - "Bound Estimate Formatting"
+Cohesion: 0.22
+Nodes (4): test_the_ignored_dilution_grid_fits_the_titrations_the_declared_grid_measures(), dilution_grid(), dilution_ignored_grid(), fixed_concentrations()
+
+### Community 174 - "Error Warning Handling"
+Cohesion: 0.25
+Nodes (5): figure_head(), PlotHeader, PlotNavigation, Plots (Design §7), Saved figure
+
+### Community 175 - "Side Panel Label Width"
+Cohesion: 0.25
+Nodes (4): _diluted_shared_result(), test_csv_gives_a_shared_source_its_own_row_after_the_inputs(), test_txt_report_lists_a_shared_source_after_the_inputs_with_the_inputs_it_moves(), test_txt_report_says_the_titrant_diluted_the_sample_and_what_the_stock_held()
+
+### Community 176 - "Session Settings"
 Cohesion: 0.29
-Nodes (7): _assert_embedded(), Regression guard: the plot widget must stay embedded after any import. A…, The sidebar must be freely widenable — no finite max-width cap. A previous…, The sidebar must advertise at least its content's width to the splitter. A…, test_plot_stays_embedded_through_ensight_load_and_switch(), test_sidebar_has_no_hard_maxwidth_cap(), test_sidebar_reserves_content_width_so_it_never_clips()
+Nodes (5): _entered_accepts(), for_key(), accepts(), accepts(), _reported_accepts()
 
-### Community 96 - "Stepwise GUI Labels"
+### Community 177 - "Plot Export Components"
 Cohesion: 0.29
-Nodes (4): parametrize, Each stepwise parameter renders a real HTML label, not the raw-key fallback., TestLabelsAndHelp, TestRegistration
+Nodes (7): Fitting workflow flowchart (load data, generate parameter sets, optimize, filter by RMSE/R², aggregate per replica, save), Forward Modeling Approach, Golub & Pereyra 1973, Mass Balance Equations, Monotone Newton Root-Finding for Free Concentration, Signal Coefficient Degeneracy, Variable Projection Fit
 
-### Community 97 - "Composite Plot Layout"
+### Community 178 - "Stepwise Assay Registration"
+Cohesion: 0.33
+Nodes (7): Input Conflict Statistic, DynaFit, Hodges & Sargent 2001, Input-Aware Penalised Profile Interval, Verdict (Holm Step-Down), conflict-null check, input-aware-coverage check
+
+### Community 180 - "Replica Display Labels"
 Cohesion: 0.29
-Nodes (5): GraphicsLayoutWidget, Build a transient ``GraphicsLayoutWidget`` whose cells match the live GUI. Each…, Ensure we have exactly *n* PlotWidget instances with ScientificAxisItem., Wire *axis* to update *plot_item*'s y-label when its exponent changes., _wire_exponent_callback()
+Nodes (7): SupraSimFit Readme, data/Readme.md (reference), docs/scientific-summary.md (reference), Sinn et al. 2019 CB8 indicator-displacement assay, Sinn et al. 2020 guest-displacement assay, SupraSimFit desktop app, validation/README.md (reference)
 
-### Community 98 - "Info Button Group Box"
+### Community 183 - "Replicate Fit Quality Scores"
 Cohesion: 0.33
-Nodes (3): InfoGroupBox, QGroupBox, QGroupBox with an :class:`InfoButton` inline after the title text. The button…
+Nodes (6): Lack-of-Fit F Test and Runs Test, Two-Component Noise Law from Replicates, Physical Constraints on Parameter Signs, Rocke & Lorenzato 1995, lof-null check, noise-law-coverage check
 
-### Community 99 - "Brent Solver Robustness"
+### Community 186 - "Forward Model Equilibrium Checks"
 Cohesion: 0.33
-Nodes (5): parametrize, Verify the competitive Brent solver finds a physical root across several…, [H_free] must be finite and in (0, h0) regardless of Ka magnitudes., DBA quadratic must produce a non-negative free fixed-species root., TestBrentBracketRobustness
+Nodes (3): fingerprint(), test_different_seeds_draw_different_titrations(), test_the_same_scenario_and_seed_give_the_same_data_in_a_fresh_process()
 
-### Community 100 - "Dye-Alone Assay Model"
-Cohesion: 0.33
-Nodes (4): ndarray, Quantity, Compute predicted signal from parameters. Parameters ---------- params :…, Free dye equals the titrant — a linear calibration has no equilibrium. There is…
-
-### Community 101 - "H2G Stepwise Assay"
-Cohesion: 0.33
-Nodes (4): ndarray, Quantity, Compute predicted signal from parameters. Parameters ---------- params :…, Free host, guest, HG and H2G complexes (M) across the guest titration.
-
-### Community 102 - "HG2 Stepwise Assay"
-Cohesion: 0.33
-Nodes (4): ndarray, Quantity, Compute predicted signal from parameters. Parameters ---------- params :…, Free host, guest, HG and HG2 complexes (M) across the guest titration.
-
-### Community 103 - "Reader Writer Protocol Methods"
-Cohesion: 0.33
-Nodes (4): DataFrame, Path, Read measurement data from file. Parameters ---------- path : Path Path to…, Write fit results to file. Parameters ---------- results : dict Fit results…
-
-### Community 105 - "Background Fit Worker"
-Cohesion: 0.33
-Nodes (4): FitWorker, Any, QThread, Run :func:`fit_measurement_set` in a background thread. Prevents the GUI from…
-
-### Community 106 - "Stepwise Assay Contracts"
-Cohesion: 0.47
-Nodes (3): parametrize, Fixed host concentration is required, positive, and unit-bearing., TestStepwiseAssayContracts
-
-### Community 107 - "Toolbar Menu Buttons"
+### Community 198 - "Dialog Recording Fixtures"
 Cohesion: 0.50
-Nodes (3): QToolButton, Create a toolbar button that pops a menu without the Qt auto-arrow. The default…, QMenu
+Nodes (3): _on_bound_result(), test_csv_writes_no_number_for_an_estimate_on_its_search_bound_or_for_an_open_end(), test_txt_report_writes_an_estimate_on_its_search_bound_as_the_limit_the_data_set()
 
-### Community 111 - "GUI Test Fixtures"
-Cohesion: 0.50
-Nodes (3): fixture, qapp(), Shared GUI-test fixtures. A single session-scoped ``qapp`` fixture lives here…
-
-### Community 116 - "Concentration Boundary Audit"
+### Community 200 - "Solver Speciation Robustness Tests"
 Cohesion: 0.67
-Nodes (3): Concentration-input boundary — three silent 1e6-1e9 errors, Deliberate non-changes (no column-name unit guessing), F8 — self-describing TXT unit header
+Nodes (3): Andrews & Cheng 2012, One-Step Pretest for Second Constant, one-step-null check
 
-### Community 120 - "Registry Isolation Fixture"
+### Community 204 - "Sobol Sensitivity Analysis"
 Cohesion: 0.67
-Nodes (3): isolated_registry(), fixture, Snapshot READERS and restore after the test.
+Nodes (3): Bradley 1978, Robustness?, Bradley's Liberal Criterion with Clopper-Pearson Limits, Seed Ladder 100 -> 200 -> 400
+
+## Ambiguous Edges - Review These
+- `Fitting workflow flowchart (load data, generate parameter sets, optimize, filter by RMSE/R², aggregate per replica, save)` → `Variable Projection Fit`  [AMBIGUOUS]
+  docs/fitting_workflow.jpg · relation: conceptually_related_to
 
 ## Knowledge Gaps
-- **11 isolated node(s):** `uv`, `_ParamSpec`, `fitting-app`, `Replica outlier removal (modified Z-score)`, `Result export and re-import (JSON / TXT / raw / plot)` (+6 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1058 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **15 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **58 isolated node(s):** `uv`, `fitting-app`, `SimulationForm`, `Input uncertainty view`, `Two-part noise law var(y)=floor²+(proportional·y)²` (+53 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3940 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **69 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `MeasurementSet` connect `MeasurementSet Container` to `Fit Pipeline Entry Points`, `Assay Base and Registry`, `MeasurementSet Writing`, `Ensemble Collapse`, `Per-Replica Fitting`, `Dye-Alone Linear Calibration`, `MeasurementSet Tests`, `Forward Simulation Core`, `Preprocessing and Plot Prep`, `Fitting Session Wiring`, `Bounds Panel Rows`, `Z-Score Replica Filter`, `Multi-File Replica Loading`, `Data Panel Tests`, `Replica Activation Panel`, `Data Panel Loading`, `Plot Data Preparation`, `GDA Forward Model`, `Simulation Window`, `Core and I/O Public API`, `Single-File Channel Loading`, `Background Fit Worker`?**
-  _High betweenness centrality (0.173) - this node is a cross-community bridge._
-- **Why does `AssayType` connect `Simulation Knob Model` to `Assay Base and Registry`, `Ensemble Collapse`, `FitResult Serialization`, `Dye-Alone Linear Calibration`, `Forward Simulation Core`, `Fitting Session Wiring`, `Assay Condition Fields`, `DBA Assay`, `Distribution Box Drawing`, `Bounds Panel Rows`, `Distribution Widget`, `GDA Assay`, `IDA Assay`, `Assay Config Panel`, `Plot Color Constants`, `GDA Forward Model`, `Parameter Kind Units`, `Simulation Window`, `Assay Type Selector`?**
-  _High betweenness centrality (0.109) - this node is a cross-community bridge._
-- **Why does `FittingSession` connect `Fitting Session Wiring` to `Fit Pipeline Entry Points`, `Simulation Knob Model`, `Multi-Export Dialog`, `Flat Tab Bar`, `MeasurementSet Writing`, `Ensemble Collapse`, `MeasurementSet Container`, `Dye-Alone Linear Calibration`, `Distribution Export Dialog`, `Fit Summary Table`, `Preprocessing and Plot Prep`, `Bounds Panel Rows`, `Distribution Widget`, `Plot Widget Layout`, `Plot Style Widget`, `Main Window Shell`, `Assay Config Panel`, `Replica Activation Panel`, `Data Panel Loading`, `Session UI Grouping`, `Session Export Actions`, `App Launch Entry Point`, `Fit Config Panel`, `Plot Style Templates`, `Session Layout Guards`, `Background Fit Worker`, `Demo Fit Trigger`?**
-  _High betweenness centrality (0.091) - this node is a cross-community bridge._
-- **Are the 30 inferred relationships involving `MeasurementSet` (e.g. with `BaseAssay` and `prepare_plot_data()`) actually correct?**
-  _`MeasurementSet` has 30 INFERRED edges - model-reasoned connections that need verification._
-- **Are the 35 inferred relationships involving `AssayType` (e.g. with `BaseAssay` and `DBAAssay`) actually correct?**
-  _`AssayType` has 35 INFERRED edges - model-reasoned connections that need verification._
-- **Are the 21 inferred relationships involving `FittingSession` (e.g. with `AssayType` and `MeasurementSet`) actually correct?**
-  _`FittingSession` has 21 INFERRED edges - model-reasoned connections that need verification._
-- **Are the 20 inferred relationships involving `FitConfig` (e.g. with `SessionState` and `FittingSession`) actually correct?**
-  _`FitConfig` has 20 INFERRED edges - model-reasoned connections that need verification._
+- **Why does `AssayType` connect `Results CSV Export` to `Error Model Sources`, `Reference Screen Rendering`, `Fit Diagnostics Statistics`, `Theme and Figure Painting`, `Linearised Projected Fits`, `Titration Data and Plot Axes`, `IDA Assay Fitting Pipeline`, `Export Multiple Dialog`, `Input Uncertainty Specs`, `Main Window Tests`, `Sensitivity Result Formatting`, `Button and Checkbox Widgets`, `Hidden Fits Tests`, `Menu and Popover Painting`, `Variance Budget Computation`, `Budget Validation Cases`, `Joint Confidence Region`, `Painted Text and Axes`, `Noise Law Model`, `Files Table Widget`, `Simulation Settings`, `Budget and Analysis Form`, `Validation Table Tests`, `Plot Appearance Settings`, `Parameter Summary Formatting`, `Input-Aware Fitting`, `Error Model Entry Form`, `Result Mismatch Notes`, `Fit Diagnostics Serialization`, `Ensemble Statistics and Metrics`, `Confidence Verdict Rejections`, `Dataset Loading`, `Validation Data Generation`, `Ka Grid Intervals`, `Measurement Set Tests`, `Session Editing and Status`, `Confidence View`, `Binding Help and Tests`, `Reference Interval Validation`, `Validation Run Jobs`, `Session Model State`, `R² Formatting`, `Binding View`, `Validation Statistics Ladder`, `Binding View Tests`, `Fit and Import Actions`, `Jasco File Reader`, `Saved Figure Tests`, `Reader Registry Protocol`, `Confidence View Tests`, `Z-Score Replica Filter`, `Tab-Separated Reader Writer`, `Results File Provenance Checks`, `Empty States and Demo`, `Concentration Grid Editing`, `Simulation Plots and Overlay`, `Sensitivity Worker Processes`?**
+  _High betweenness centrality (0.086) - this node is a cross-community bridge._
+- **Are the 203 inferred relationships involving `AssayType` (e.g. with `BaseAssay` and `DBAAssay`) actually correct?**
+  _`AssayType` has 203 INFERRED edges - model-reasoned connections that need verification._
+- **What connects `uv`, `fitting-app`, `SimulationForm` to the rest of the system?**
+  _58 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Should `Error Model Sources` be split into smaller, more focused modules?**
+  _Cohesion score 0.018459867885259253 - nodes in this community are weakly interconnected._
+- **Why does `Theme` connect `User-Facing Labels` to `Reference F-Test Profiles`, `Dilution Conditions`, `Session Data Edits and Clearing`, `Fit Result Container`, `Documentation Currency Tests`, `Measurement Set Container`, `Profile Likelihood Fitting`, `Data Preprocessing Pipeline`, `Render Harness Tests`, `Validation Store Tests`, `Plot Zoom and Pan`, `1:2 Host-Guest Assay`, `Validation Data Generation`, `Measurement Set Tests`, `Session Editing and Status`, `DBA Forward Model Tests`, `Session Display State`, `Data Load Integrity Tests`, `Binding Form Model`, `Interval Chart Widget`, `Binding View`, `Sensitivity View Blocks`, `BMG Workbook Parser`, `Measurements View`, `Session Lifecycle Tests`, `Replica Signal Access`, `Concentration Vector IO`, `Help Window Text`?**
+  _High betweenness centrality (0.065) - this node is a cross-community bridge._
+- **Are the 17 inferred relationships involving `ErrorModel` (e.g. with `FitConfig` and `_fitted_offsets()`) actually correct?**
+  _`ErrorModel` has 17 INFERRED edges - model-reasoned connections that need verification._
+
+### Low-confidence Hints
+_AMBIGUOUS edges — the extractor was unsure. Verify before acting on these._
+
+- **What is the exact relationship between `Fitting workflow flowchart (load data, generate parameter sets, optimize, filter by RMSE/R², aggregate per replica, save)` and `Variable Projection Fit`?**
+  _Edge tagged AMBIGUOUS (relation: conceptually_related_to) - confidence is low._

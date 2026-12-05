@@ -88,6 +88,11 @@ _HG2_CONDITIONS = {'h0': Q_(HG2_TRUE['h0'], 'M')}
 _HG2_BOX = {'Ka_HG': (Q_(1e4, '1/M'), Q_(1e8, '1/M')), 'Ka_HG2': (Q_(1e4, '1/M'), Q_(1e8, '1/M'))}
 _AVERAGE = FitConfig(per_replica=False)
 _HG2_AVERAGE = FitConfig(per_replica=False, custom_bounds=_HG2_BOX)
+# The raw-signal choice, a floor of zero under the offset: the titrations below that are built around a signal
+# parameter held on a bound hold the offset there.
+_OFFSET_FLOOR = {'I0': (Q_(0.0, 'au'), Q_(np.inf, 'au'))}
+_FLOORED = FitConfig(per_replica=False, custom_bounds=_OFFSET_FLOOR)
+_HG2_FLOORED = FitConfig(per_replica=False, custom_bounds={**_HG2_BOX, **_OFFSET_FLOOR})
 
 
 def _demo_ms() -> MeasurementSet:
@@ -257,9 +262,9 @@ def test_ida_demo_interval_matches_the_reference():
     assert profile.n_params == 3
     assert profile.best_ka == pytest.approx(3.257e8, rel=0.03)
     assert profile.best_r2 == pytest.approx(0.99341, abs=1e-4)
-    # Below 2.05e8 1/M the fit holds the offset on zero, which the best fit leaves
-    # free; a model with one binding constant is still cut at the plain F test.
-    assert interval.low == pytest.approx(1.70e8, rel=0.03)
+    # The lower edge of an independent profile with the offset free (Wolfram, the fit-engine review of
+    # 2026-11-16): the cut is crossed between 10^8.09 and 10^8.10.
+    assert interval.low == pytest.approx(10**8.093, rel=0.03)
     assert interval.high == pytest.approx(9.847e8, rel=0.03)
     assert (interval.open_low, interval.open_high) == (False, False)
     assert not interval.split
@@ -276,13 +281,14 @@ def test_ida_demo_interval_matches_the_reference():
 
 
 def test_a_one_ka_profile_is_cut_at_one_level_where_the_fit_pins_a_signal_parameter():
-    # Below the estimate the demo's fit holds the offset on zero, which the best fit leaves
-    # free. A model with one binding constant counts nothing for it: the cut-off is the
-    # plain F test everywhere, so the cut-off does not step and the interval is one range.
+    # With a floor of zero under the offset, below the estimate the demo's fit holds the offset
+    # on it, which the best fit leaves free. A model with one binding constant counts nothing
+    # for it: the cut-off is the plain F test everywhere, so the cut-off does not step and the
+    # interval is one range.
     ms = _demo_ms()
-    profile = fit_profile(ms, IDAAssay, _DEMO_CONDITIONS, _AVERAGE).profiles['Ka_guest']
+    profile = fit_profile(ms, IDAAssay, _DEMO_CONDITIONS, _FLOORED).profiles['Ka_guest']
     assay = ms.to_assay(IDAAssay, conditions=_DEMO_CONDITIONS, use_average=True)
-    bounds = _resolve_bounds(assay, None)
+    bounds = _resolve_bounds(assay, _OFFSET_FLOOR)
     s_min, fitted = _independent_fit(assay, bounds, {'Ka_guest': profile.best_ka})
     ss_tot = float(np.sum((assay.y_data.magnitude - assay.y_data.magnitude.mean()) ** 2))
     # Upper 5 % point of F(1, 9) from a printed table.
@@ -302,10 +308,10 @@ def test_a_one_ka_profile_is_cut_at_one_level_where_the_fit_pins_a_signal_parame
 def test_a_profile_whose_fits_pin_nothing_the_best_fit_leaves_free_is_cut_at_one_level(dba_noisy):
     x, y, _ = dba_noisy
     ms = _single(x, y)
-    profile = fit_profile(ms, DBAAssay, _DBA_CONDITIONS, _AVERAGE).profiles['Ka_dye']
+    profile = fit_profile(ms, DBAAssay, _DBA_CONDITIONS, _FLOORED).profiles['Ka_dye']
     assay = ms.to_assay(DBAAssay, conditions=_DBA_CONDITIONS, use_average=True)
-    bounds = _resolve_bounds(assay, None)
-    # The best fit itself holds the offset on zero, so a fit elsewhere that does the same,
+    bounds = _resolve_bounds(assay, _OFFSET_FLOOR)
+    # With a floor of zero under it, the best fit itself holds the offset there, so a fit elsewhere that does the same,
     # or frees it, gives up the tested Ka and nothing more.
     _, fitted = _independent_fit(assay, bounds, {'Ka_dye': profile.best_ka})
     assert fitted == 2
@@ -717,10 +723,13 @@ def test_narrowing_a_coefficient_bound_never_raises_the_profile(dba_noisy):
         ms, DBAAssay, _DBA_CONDITIONS, FitConfig(per_replica=False, custom_bounds=capped)
     ).profiles['Ka_dye']
 
-    # Same Ka bounds, so the same regular grid: a smaller feasible set can only lose fit.
+    # Same Ka bounds, so the same regular grid: a smaller feasible set can only lose fit, wherever the free fit is
+    # one the design resolves (a cap can bring a fit the design does not resolve back within its resolution).
     shared, in_restricted, in_free = np.intersect1d(restricted.grid, free.grid, return_indices=True)
     assert shared.size >= _regular_grid_size(free)
-    assert np.all(restricted.r2[in_restricted] <= free.r2[in_free] + 1e-12)
+    resolved = np.isfinite(free.r2[in_free])
+    assert resolved.sum() >= _regular_grid_size(free) // 2
+    assert np.all(restricted.r2[in_restricted][resolved] <= free.r2[in_free][resolved] + 1e-12)
     assert restricted.best_r2 < free.best_r2 - 1e-3
 
 
@@ -731,10 +740,11 @@ def test_narrowing_a_coefficient_bound_never_raises_the_profile(dba_noisy):
 
 def test_the_joint_region_holds_the_best_fit_and_only_pairs_that_clear_the_joint_cut_off():
     ms = _hg2_ms(n_points=12, frac=0.02, seed=0)
-    profiles = fit_profile(ms, HG2Assay, _HG2_CONDITIONS, _HG2_AVERAGE)
+    # A floor of zero under the offset gives the cells that pin it, so both cut-offs are seen.
+    profiles = fit_profile(ms, HG2Assay, _HG2_CONDITIONS, _HG2_FLOORED)
     region = profiles.region
     assay = ms.to_assay(HG2Assay, conditions=_HG2_CONDITIONS)
-    bounds = _resolve_bounds(assay, _HG2_BOX)
+    bounds = _resolve_bounds(assay, {**_HG2_BOX, **_OFFSET_FLOOR})
     ss_tot = float(np.sum((assay.y_data.magnitude - assay.y_data.magnitude.mean()) ** 2))
 
     assert isinstance(region, JointRegion)
@@ -781,7 +791,7 @@ def test_the_joint_region_holds_the_best_fit_and_only_pairs_that_clear_the_joint
 
     # The box is cut the way an interval is: a side inside the Ka bounds lies where the profile
     # over the other Ka crosses the joint cut-off of its own profile point.
-    projection = _projection(ms, HG2Assay, _HG2_CONDITIONS, _HG2_AVERAGE)
+    projection = _projection(ms, HG2Assay, _HG2_CONDITIONS, _HG2_FLOORED)
     joint_cut = projection.cut_off(projection.fit(), region.level, n_constrained=2)
     closed = [
         (key, side)
@@ -925,7 +935,7 @@ def test_a_reported_interval_at_a_larger_design_effect_is_this_curve_under_its_w
     assert reported is not None and reported.interval is headline.profiles['Ka_guest'].interval
     assert (profile.interval.inflation, reported.interval.inflation) == (1.0, 2.5)
     assert reported.interval.low < profile.interval.low and profile.interval.high < reported.interval.high
-    assert np.array_equal(reported.grid, profile.grid) and np.array_equal(reported.r2, profile.r2)
+    assert np.array_equal(reported.grid, profile.grid) and np.array_equal(reported.r2, profile.r2, equal_nan=True)
     dof = profile.n_points - profile.n_params
     widened = fit.objective * (1.0 + 2.5 * f_dist.ppf(varpro.LEVEL, 1, dof) / dof)
     assert 1.0 - reported.r2_threshold == pytest.approx(widened / projection.ss_tot[0], rel=1e-12)
@@ -968,9 +978,12 @@ def test_the_penalised_curve_lies_above_the_fixed_input_one(uncertain_ida):
     ss_tot = float(projection.ss_tot[0])
     penalised = fit_profile(ms, IDAAssay, _IDA_CONDITIONS, config, aware=result.aware).profiles['Ka_guest'].aware
 
+    # Wherever the inputs as entered have a fit the design resolves. Near the resolution, in the weak-binding tail,
+    # that fit needs coefficients up to 1e8 times the signal and its residual carries their rounding, some 1e-8 of R².
     for ka, r2 in zip(penalised.grid.tolist(), penalised.r2.tolist()):
         fixed_input_r2 = 1.0 - float(projection.row_ssr({'Ka_guest': ka})[0]) / ss_tot
-        assert r2 >= fixed_input_r2 - 1e-9, f'at Ka = {ka:g}'
+        if np.isfinite(fixed_input_r2):
+            assert r2 >= fixed_input_r2 - 1e-7, f'at Ka = {ka:g}'
     # Its cut-off is its own: the F test at the degrees of freedom the moving inputs leave.
     assert penalised.r2_threshold < 1.0 - float(np.exp(penalised.objective.min() / projection.n_points)) / ss_tot
 
@@ -989,9 +1002,10 @@ def test_the_profile_meets_its_cut_off_exactly_where_the_reported_interval_ends(
     root finder's tolerance, measured as a share of the rise the test allows. In a
     model with two binding constants the cut-off steps (``m`` above 1 wherever the
     fit holds a signal parameter on a bound that the best fit leaves free); on this
-    titration the lower edge of Ka_HG lies on such a step, and the edge follows it.
+    titration, fitted with a floor of zero under the offset, the lower edge of Ka_HG lies on such a step, and the
+    edge follows it.
     """
-    profile = fit_profile(_hg2_ms(n_points=12, frac=0.005, seed=0), HG2Assay, _HG2_CONDITIONS, _HG2_AVERAGE)
+    profile = fit_profile(_hg2_ms(n_points=12, frac=0.005, seed=0), HG2Assay, _HG2_CONDITIONS, _HG2_FLOORED)
     profile = profile.profiles['Ka_HG']
     # How far each point lies below its own cut-off, in units of the rise the test allows there.
     short = (profile.r2_cut - profile.r2) / (profile.r2_top - profile.r2_cut)

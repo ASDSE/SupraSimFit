@@ -1,6 +1,6 @@
-"""Protocol definitions for I/O readers and writers.
+"""Protocol definition for I/O readers.
 
-This module defines the interfaces that format-specific implementations
+This module defines the interface that format-specific implementations
 must follow. Using Protocol (structural subtyping) allows duck-typing
 without requiring explicit inheritance.
 """
@@ -55,28 +55,4 @@ class MeasurementReader(Protocol):
         ...
 
 
-@runtime_checkable
-class ResultWriter(Protocol):
-    """Protocol for writing fit results.
-
-    Implementations must define:
-    - extensions: tuple of supported file extensions (e.g., ('.txt',))
-    - write(results, path) -> None
-    """
-
-    extensions: tuple[str, ...]
-
-    def write(self, results: dict, path: Path) -> None:
-        """Write fit results to file.
-
-        Parameters
-        ----------
-        results : dict
-            Fit results dictionary.
-        path : Path
-            Output file path.
-        """
-        ...
-
-
-__all__ = ['MeasurementReader', 'ResultWriter']
+__all__ = ['MeasurementReader']

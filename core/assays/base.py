@@ -157,9 +157,9 @@ class BaseAssay(ABC):
         Quantity
             Predicted signal as a ``pint.Quantity`` in signal units — an
             implementation MUST return ``Q_(values, 'au')``, not a bare ndarray.
-            Because ``au`` carries the ``[signal]`` dimension, :meth:`residuals`
-            subtracts this from the ``au`` ``y_data``; returning a bare array
-            raises a ``DimensionalityError`` there.
+            Because ``au`` carries the ``[signal]`` dimension, a bare array
+            raises a ``DimensionalityError`` wherever it meets the ``au``
+            ``y_data``.
         """
         pass
 
@@ -355,37 +355,6 @@ class BaseAssay(ABC):
                 )
         return replace(self, **changes)
 
-    def residuals(self, params: np.ndarray) -> Quantity:
-        """Compute residuals (observed - predicted).
-
-        Parameters
-        ----------
-        params : np.ndarray
-            Parameter values as bare floats, in ``parameter_keys`` order.
-
-        Returns
-        -------
-        Quantity
-            Residual values in signal units.
-        """
-        return self.y_data - self.forward_model(params)
-
-    def sum_squared_residuals(self, params: np.ndarray) -> float:
-        """Compute sum of squared residuals (SSR) for optimization.
-
-        Parameters
-        ----------
-        params : np.ndarray
-            Parameter values as bare floats, in ``parameter_keys`` order.
-
-        Returns
-        -------
-        float
-            Sum of squared residuals (dimensionless).
-        """
-        resid = self.residuals(params)
-        return float(np.sum(resid.magnitude**2))
-
     def get_default_bounds(self) -> Dict[str, Tuple[Quantity, Quantity]]:
         """Get default parameter bounds as a name-keyed dictionary.
 
@@ -398,21 +367,6 @@ class BaseAssay(ABC):
             ``{param_name: (lower, upper), ...}``
         """
         return dict(self.registry_metadata.default_bounds)
-
-    def params_to_dict(self, params: np.ndarray) -> Dict[str, float]:
-        """Convert parameter array to named dictionary.
-
-        Parameters
-        ----------
-        params : np.ndarray
-            Parameter values in standard order.
-
-        Returns
-        -------
-        Dict[str, float]
-            Parameter names mapped to values.
-        """
-        return dict(zip(self.parameter_keys, params))
 
     def params_from_dict(self, param_dict: Dict[str, float]) -> np.ndarray:
         """Convert named dictionary to parameter array.

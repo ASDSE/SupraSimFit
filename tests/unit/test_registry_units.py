@@ -7,6 +7,8 @@ dimension test pins that a signal coefficient (``au/M``) is not confusable with
 a binding constant (``1/M``).
 """
 
+import math
+
 import numpy as np
 import pint
 import pytest
@@ -83,3 +85,23 @@ def test_every_signal_coefficient_of_a_binding_assay_names_a_species_the_assay_r
         species = assay.species(np.full(len(meta.parameter_keys), 1e5))
         for key, name in meta.signal_species.items():
             assert name in species, f'{at.name}: {key} names {name!r}, not a species the assay returns'
+
+
+def test_the_offset_is_free_and_the_coefficients_keep_their_sign_by_default():
+    """Subtracting a blank or normalising shifts a signal by a constant and scales it by a positive factor.
+
+    A shift moves only the offset, and can take it below zero; a positive scale never
+    changes a coefficient's sign. The free-host coefficient of the stepwise models is
+    pinned at zero as the reference the complexes are read against.
+    """
+    for assay_type, meta in ASSAY_REGISTRY.items():
+        if assay_type is AssayType.DYE_ALONE:
+            continue
+        for key, kind in meta.param_kinds.items():
+            lo, hi = (float(bound.magnitude) for bound in meta.default_bounds[key])
+            if kind is ParamKind.SIGNAL_OFFSET:
+                assert (lo, hi) == (-math.inf, math.inf), (assay_type, key)
+            elif key == 'I_H':
+                assert (lo, hi) == (0.0, 0.0), (assay_type, key)
+            elif kind is ParamKind.SIGNAL_COEFFICIENT:
+                assert (lo, hi) == (0.0, math.inf), (assay_type, key)

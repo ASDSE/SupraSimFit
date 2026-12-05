@@ -11,6 +11,9 @@ reading of the same definition is a second, independent one.
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -24,7 +27,7 @@ from core.units import Q_
 from tests.conftest import HG2_TRUE, _make_hg2_data
 from validation.checks import CHECKS
 from validation.generate import dataset
-from validation.reference import AGREEMENT_DECADES, reference_intervals
+from validation.reference import AGREEMENT_DECADES, float_bounds, reference_intervals
 from validation.score import measurement_set
 
 _CASES = {case.id: case for case in CHECKS['reference-agreement'].cases}
@@ -133,7 +136,6 @@ def test_an_input_known_to_a_vanishing_sigma_gives_the_interval_of_exact_inputs(
 @pytest.mark.parametrize(
     'case_id, seed, key, side, edge',
     [
-        ('GDA,K=1000,n=12,noise=0.01', 200, 'Ka_guest', 0, 7.0970200),
         ('DBA_HG2,K=10,n=8,noise=0.01', 357, 'Ka_HG', 0, 0.2929054),
         ('DBA_H2G,K=10,n=12,noise=0.01', 46, 'Ka_HG', 0, 4.8647116),
         ('DBA_HG2,K=0.1,n=8,noise=0.01', 20, 'Ka_HG', 0, -3.5616659),
@@ -141,7 +143,6 @@ def test_an_input_known_to_a_vanishing_sigma_gives_the_interval_of_exact_inputs(
         ('DBA_HG2,K=10,n=12,noise=0.02,prop,m=4', 186, 'Ka_HG', 0, 5.8109314),
     ],
     ids=[
-        'best-fit-in-a-narrow-basin',
         'best-fit-along-the-valley',
         'inner-minimum-in-a-narrow-valley',
         'stretch-narrower-than-the-dense-reading',
@@ -159,9 +160,6 @@ def test_the_reference_edge_is_where_an_exhaustive_computation_puts_it(case_id, 
     and bisected. Each case is a way a search over a grid can miss what the
     definition accepts or rejects:
 
-    - the lowest node of the profile lies in a broad basin while the global
-      minimum is a narrower one elsewhere, so a refinement of the lowest node
-      alone reports a best fit that is not the minimum and a cut-off too high;
     - the K₁·K₂ valley of a stepwise model crosses the grid, and the profile of
       one Ka dips to the minimum inside a cell whose nodes both read high;
     - at a fixed first Ka the narrow valley of the other Ka is the lowest one
@@ -186,14 +184,49 @@ def test_the_reference_edge_is_where_an_exhaustive_computation_puts_it(case_id, 
             measurement_set(data),
             ASSAY_CLASSES[AssayType[case.assay]],
             dict(data.conditions),
-            FitConfig(per_replica=False, errors=case.error_model),
+            FitConfig(
+                per_replica=False, errors=case.error_model, custom_bounds={'I0': (Q_(0.0, 'au'), Q_(np.inf, 'au'))}
+            ),
         )
         weights = result.point_weights
         inflation = {k: interval.inflation for k, interval in result.conditional.intervals.items()}
+    # The exhaustive computations held the offset at or above zero, the raw-signal choice, so the reference is too.
+    floor = {**float_bounds(data.assay), 'I0': (0.0, np.inf)}
     found = reference_intervals(
-        data.assay, signals, case.error_model, seed, case.id, weights=weights, inflation=inflation
+        data.assay, signals, case.error_model, seed, case.id, weights=weights, inflation=inflation, bounds=floor
     )[key]
     assert abs(np.log10(found[side]) - edge) <= AGREEMENT_DECADES
+
+
+#: A GDA titration (12 points, 1 % noise, a bound dye 110 times as bright as
+#: the free one) whose profile has two basins: the lowest node of a
+#: four-per-decade grid lies at 10^10, in a narrow basin, and the minimum, 0.16 %
+#: lower, in the broad one near 10^7.9. Stored as measured, since the search is
+#: what it tests and the generator's draws rarely make such a profile.
+_NARROW_BASIN = Path(__file__).resolve().parents[1] / 'fixtures' / 'narrow_basin' / 'gda_single.json'
+
+
+def test_the_reference_takes_its_best_fit_from_the_lower_of_two_basins():
+    """A refinement of the lowest grid node alone reports a best fit that is not the minimum and a cut-off too high.
+
+    The expected log10 lower edge comes from a computation that shares no code
+    with either engine: the free host by bisection on its mass balance, exact
+    bounded least squares by enumerating every active set, the profile read at
+    400 points per decade, every local minimum refined by bounded Brent, and the
+    edge root-found on the plain F test's cut-off.
+    """
+    stored = json.loads(_NARROW_BASIN.read_text())
+    conditions = {k: Q_(v, '1/M' if k == 'Ka_dye' else 'M') for k, v in stored['conditions'].items()}
+    signals = np.array(stored['signals'])
+    assay = ASSAY_CLASSES[AssayType.GDA](
+        x_data=Q_(np.array(stored['titrant']), 'M'), y_data=Q_(signals.mean(axis=0), 'au'), **conditions
+    )
+    # The exhaustive computation held the offset at or above zero, the raw-signal choice, so the reference is too.
+    floor = {**float_bounds(assay), 'I0': (0.0, np.inf)}
+    low, _ = reference_intervals(assay, signals, ErrorModel(), 200, 'GDA,K=1000,n=12,noise=0.01', bounds=floor)[
+        'Ka_guest'
+    ]
+    assert abs(np.log10(low) - 7.0970199) <= AGREEMENT_DECADES
 
 
 def _engine_and_reference(case_id: str, seed: int) -> tuple[dict, dict]:

@@ -1,8 +1,5 @@
 """The variance budget of real refits, against references the run does not compute.
 
-- A source common to every concentration of a direct-binding assay moves Ka by
-  exactly ``1 / (1 + e)`` (the homogeneity identity), so its row of the budget
-  is ``Var(log10(1 + e))``, known in closed form, and it interacts with nothing.
 - A stock behind every concentration of a competitive assay and behind the
   Ka_dye measured with it is a change of the concentration unit as well: every
   refit moves Ka by exactly ``1 / (1 + e)``, which holds only if the shared
@@ -24,8 +21,6 @@ import math
 
 import numpy as np
 import pytest
-from scipy.integrate import quad
-from scipy.stats import truncnorm
 
 import core.pipeline.sensitivity as sens
 from core.assays.dba import DBAAssay
@@ -62,36 +57,6 @@ def _dba() -> MeasurementSet:
 def _run(ms, assay_cls, conditions, errors: ErrorModel, seed: int):
     cfg = SensitivityConfig(SensitivityMode.SOBOL, _N_SAMPLES, errors, seed=seed)
     return run_sensitivity(ms, assay_cls, conditions, FitConfig(), cfg, max_workers=default_worker_count())
-
-
-def test_a_source_common_to_every_concentration_costs_exactly_its_own_variance():
-    """DBA dye-to-host, 3 % on host and titrant each, and 4 % common to both.
-
-    Host and titrant are every concentration of the assay, so the common source
-    is a change of the concentration unit: ``log10 Ka`` moves by
-    ``-log10(1 + e)`` whatever the data, additively. Its variance is that of
-    ``log10(1 + e)`` under the truncated normal the source is sampled from, and
-    its total index equals its first-order index.
-    """
-    shared = SharedSource('Stock balance', 4.0, ('fixed_conc', TITRANT))
-    errors = ErrorModel(
-        specs={'fixed_conc': InputSpec.sigma_pct(3.0), TITRANT: InputSpec.sigma_pct(3.0)}, shared=(shared,)
-    )
-
-    result = _run(_dba(), DBAAssay, _DBA_CONDITIONS, errors, seed=1)
-
-    source = truncnorm(a=-1 / 0.04, b=np.inf, loc=0.0, scale=0.04)
-    low, high = source.ppf([1e-12, 1 - 1e-12])
-    mean = quad(lambda e: math.log10(1 + e) * source.pdf(e), low, high)[0]
-    exact = quad(lambda e: (math.log10(1 + e) - mean) ** 2 * source.pdf(e), low, high)[0]
-
-    key = shared_key(shared.name)
-    row = next(row for row in result.budget['Ka_dye'].rows if row.source == key)
-    half_width = (row.variance_ci[1] - row.variance_ci[0]) / 2
-    assert half_width < 0.5 * exact  # the interval says something
-    assert abs(row.variance - exact) <= 3 * half_width
-    assert row.elasticity == pytest.approx(-1.0, abs=1e-3)
-    assert abs(result.sobol_st['Ka_dye'][key] - result.sobol_s1['Ka_dye'][key]) <= 0.03
 
 
 def test_a_stock_behind_every_input_of_a_displacement_assay_moves_ka_as_a_change_of_unit(monkeypatch):

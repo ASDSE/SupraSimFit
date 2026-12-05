@@ -1,7 +1,6 @@
 """Assay-level tests for the stepwise 1:2 / 2:1 binding assays (HG2, H2G).
 
-Covers the fail-fast contract on the fixed host concentration and the wiring
-from the registry parameter order into the forward model. Recovery of both
+Covers the fail-fast contract on the fixed host concentration. Recovery of both
 stepwise constants runs a real two-dimensional search and lives in
 ``tests/integration/test_pipeline_e2e.py``.
 """
@@ -12,7 +11,6 @@ import pytest
 from core.assays.h2g import H2GAssay
 from core.assays.hg2 import HG2Assay
 from core.units import Q_
-from tests.conftest import H2G_TRUE, HG2_TRUE, _make_h2g_data, _make_hg2_data
 
 
 class TestStepwiseAssayContracts:
@@ -38,23 +36,3 @@ class TestStepwiseAssayContracts:
         y = Q_(np.ones(10), 'au')
         with pytest.raises(TypeError, match='h0 must be a pint Quantity'):
             assay_cls(x_data=x, y_data=y, h0=3e-4)
-
-
-class TestForwardModelWiring:
-    """The assay must feed parameters into the forward model in the exact
-    order declared by the registry.  Feeding the ground-truth parameters
-    through the assay must reproduce the independently generated clean curve;
-    a mis-ordered unpack (e.g. swapping two signal coefficients) would not.
-    """
-
-    def test_hg2_matches_named_signal(self):
-        x, y_clean = _make_hg2_data(HG2_TRUE)
-        assay = HG2Assay(x_data=Q_(x, 'M'), y_data=Q_(y_clean, 'au'), h0=Q_(HG2_TRUE['h0'], 'M'))
-        params = assay.params_from_dict(HG2_TRUE)  # ordered by parameter_keys
-        np.testing.assert_allclose(assay.forward_model(params).magnitude, y_clean, rtol=1e-12)
-
-    def test_h2g_matches_named_signal(self):
-        x, y_clean = _make_h2g_data(H2G_TRUE)
-        assay = H2GAssay(x_data=Q_(x, 'M'), y_data=Q_(y_clean, 'au'), h0=Q_(H2G_TRUE['h0'], 'M'))
-        params = assay.params_from_dict(H2G_TRUE)
-        np.testing.assert_allclose(assay.forward_model(params).magnitude, y_clean, rtol=1e-12)

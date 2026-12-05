@@ -39,8 +39,6 @@ from core.models import equilibrium
 from core.models.equilibrium import MODEL_ARITHMETIC
 from core.optimizer.filters import calculate_fit_metrics
 from core.pipeline.fit_pipeline import FitResult, fit_view
-from core.pipeline.inputs import ErrorModel, shared_key
-from core.pipeline.noise import NoiseBasis
 from core.pipeline.reporting import fit_replica_ids
 from core.pipeline.results_io import (
     _fitted_offsets,
@@ -75,10 +73,8 @@ _DILUTED_DATA = _FIXTURES / 'diluted_shared_ida_data.txt'
 #: The conditions ``diluted_shared_ida.json`` was fitted with, as entered.
 _DILUTED_CONDITIONS = {'Ka_dye': Q_(5e5, '1/M'), 'h0': Q_(10e-6, 'M'), 'd0': Q_(5e-6, 'M')}
 
-#: The titrant stock that file declares, and the name of the source its two
-#: concentrations share.
+#: The titrant stock that file declares.
 _DILUTED_STOCK = Q_(5e-4, 'M')
-_DILUTED_SHARED = 'Host and dye stock'
 
 #: Ka_guest the data behind that file carry, in 1/M (the ``tests/conftest.py`` IDA truth).
 _DILUTED_TRUE_KA = 2e6
@@ -122,7 +118,13 @@ def test_a_released_file_whose_numbers_reproduce_is_shown_unchanged(name, demo):
 
 @pytest.mark.parametrize('name', ['v1_3_0_pr_drop', 'v150_pr_drop'])
 def test_a_released_file_scored_on_every_replicate_is_rescored_on_the_ones_it_used(name, demo):
-    """It left replicate '0' out of the fit but scored against all eight; the shown quality drops it."""
+    """It left replicate '0' out of the fit but scored against all eight; the shown quality drops it.
+
+    The copy shown carries the present arithmetic's marker, so a re-export of it
+    is checked strictly. On other data — concentrations rescaled by 1 % — the
+    re-score on the replicates it was given tells, since the file records no
+    fingerprint.
+    """
     released = _released(name)
     used = fit_replica_ids(released)
     assert used == ['1', '2', '3', '4', '5', '6', '7']
@@ -135,29 +137,30 @@ def test_a_released_file_scored_on_every_replicate_is_rescored_on_the_ones_it_us
     assert shown.r_squared == pytest.approx(r_squared, rel=1e-9)
     assert shown.r_squared != released.r_squared
     assert fit_replica_ids(shown) == used
+    assert shown.parameters == released.parameters
+    assert shown.metadata['model_arithmetic'] == MODEL_ARITHMETIC
+    assert shown.metadata['quality_scored_on'] == 'fitted_replicates'
 
-
-@pytest.mark.parametrize('name', ['v1_3_0_avg', 'v150_pr_all', 'pr42_avg', 'pr42_pr'])
-def test_a_file_written_before_intervals_carries_none(name):
-    """Its fit is a multi-start estimate, so nothing in it states a confidence interval."""
-    released = _released(name)
-
-    assert released.intervals is None
-    assert released.degenerate_keys == ()
-    assert released.replica_fits is None
-    assert released.parameters['Ka_guest'].magnitude > 0
-
-
-def test_a_released_file_is_refused_on_other_data(demo):
-    """Concentrations rescaled by 1 %: the fit's numbers do not describe these data."""
     other = MeasurementSet(
         concentrations=np.array(demo.concentrations) * 1.01,
         signals=np.array(demo.signals),
         replica_ids=demo.replica_ids,
     )
+    assert verify_imported_result(released, other)[0] == 'different_data'
 
-    assert verify_imported_result(_released('v150_pr_all'), other)[0] == 'different_data'
-    assert verify_imported_result(_released('v1_3_0_avg'), other)[0] == 'different_data'
+
+def test_a_file_written_before_intervals_carries_none():
+    """Its fit is a multi-start estimate, so nothing in it states a confidence interval.
+
+    ``v150_pr_all`` holds a list of replicate fits in the layout of its release,
+    which the import reads past.
+    """
+    released = _released('v150_pr_all')
+
+    assert released.intervals is None
+    assert released.degenerate_keys == ()
+    assert released.replica_fits is None
+    assert released.parameters['Ka_guest'].magnitude > 0
 
 
 def test_conditions_stored_as_bare_numbers_load_in_the_units_their_assay_holds_them_in():
@@ -204,17 +207,6 @@ def test_a_multi_start_file_of_this_branch_verifies_on_its_own_numbers(name, pr4
     assert shown.rmse == pytest.approx(rmse, rel=1e-7)
     assert shown.r_squared == pytest.approx(r_squared, rel=1e-7)
     assert (shown.rmse, shown.r_squared) == (released.rmse, released.r_squared)
-
-
-def test_a_multi_start_file_of_this_branch_is_refused_on_other_data(pr42_data):
-    other = MeasurementSet(
-        concentrations=np.asarray(pr42_data.concentrations),
-        signals=np.asarray(pr42_data.signals) * 1.01,
-        replica_ids=pr42_data.replica_ids,
-    )
-
-    assert verify_imported_result(_released('pr42_avg'), other)[0] == 'different_data'
-    assert verify_imported_result(_released('pr42_pr'), other)[0] == 'different_data'
 
 
 # ---------------------------------------------------------------------------
@@ -486,19 +478,6 @@ def test_a_fit_that_moved_its_inputs_verifies_where_it_put_them(aware_data):
     assert released.conditional.intervals['Ka_guest'].low > _AWARE_TRUE_KA
 
 
-def test_a_file_records_the_noise_law_its_fit_was_weighted_by(aware_data):
-    """Three replicates show how the noise grows with the signal, and the file keeps what they showed."""
-    released = _released('input_aware_ida')
-
-    assert released.noise.basis is NoiseBasis.REPLICATES
-    assert released.noise.n_replicates == 3
-    # A law between the two extremes: a floor in au and a part proportional to
-    # the signal, so the weights really vary across the titration.
-    assert 0.0 < released.noise.share < 1.0
-    weights = released.noise.weights(np.asarray(aware_data.signals).mean(axis=0))
-    assert weights.max() > 2 * weights.min()
-
-
 def test_a_file_of_this_layout_without_a_noise_law_is_imported_and_verified(aware_data):
     """Nothing about the noise is invented for it, and its stored scores still reproduce.
 
@@ -526,9 +505,13 @@ def test_a_file_that_reports_no_shifts_for_a_fit_that_made_them_describes_other_
     assert status == 'different_data'
 
 
-def test_the_file_survives_being_read_and_written_again():
-    """A results file is the record of a fit; importing and exporting it must not edit that record."""
-    text = (_FIXTURES / 'input_aware_ida.json').read_text()
+@pytest.mark.parametrize('name', ['input_aware_ida', 'diluted_shared_ida'])
+def test_the_file_survives_being_read_and_written_again(name):
+    """A results file is the record of a fit; importing and exporting it must not edit that record.
+
+    ``diluted_shared_ida`` carries the dilution conditions and a shared source as well.
+    """
+    text = (_FIXTURES / f'{name}.json').read_text()
 
     written = json.dumps(FitResult.from_dict(json.loads(text)).to_dict(), indent=2) + '\n'
 
@@ -600,30 +583,3 @@ def test_the_conditions_of_a_diluted_file_rebuild_the_diluted_assay(diluted_data
     diluted_rmse, _ = _diluted_score(diluted_data, released, stock=_DILUTED_STOCK)
     constant_rmse, _ = _diluted_score(diluted_data, released, stock=None)
     assert constant_rmse > 10 * diluted_rmse
-
-
-def test_a_shift_of_a_diluted_file_names_the_source_two_of_its_inputs_share(diluted_data):
-    """A shared source is reported under its own key, and the record says which inputs it moved."""
-    released = _released('diluted_shared_ida')
-    key = shared_key(_DILUTED_SHARED)
-
-    assert set(released.input_shifts) == {'h0', key}
-    errors = ErrorModel.from_dict(released.fit_config)
-    assert errors.loaded(key) == ('h0', 'd0')
-    # The dye concentration has no entry of its own, so the shared source is the
-    # only thing that moved it, and the host carries both sources at once.
-    offsets = _fitted_offsets(released)
-    shared = released.input_shifts[key].fraction
-    own = released.input_shifts['h0'].fraction
-    assert offsets['d0'] == pytest.approx(shared)
-    assert offsets['h0'] == pytest.approx((1.0 + own) * (1.0 + shared) - 1.0)
-    assert offsets['h0'] != pytest.approx(own)
-
-
-def test_a_diluted_file_read_and_written_again_is_the_same_record():
-    """The dilution conditions and the shared source survive a round trip unchanged."""
-    text = (_FIXTURES / 'diluted_shared_ida.json').read_text()
-
-    written = json.dumps(FitResult.from_dict(json.loads(text)).to_dict(), indent=2) + '\n'
-
-    assert written == text

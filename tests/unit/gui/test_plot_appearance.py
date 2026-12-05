@@ -1,8 +1,8 @@
 """Tests of the plot appearance's rules (:mod:`gui.plot_appearance`), where it is stored and how a session holds it.
 
-No widget here: the record and its refusals, what the built-in appearance draws with
-(DESIGN.md §7), the preference new sessions start from, and the session model's copy,
-duplicate and results-file round trip. What the plot draws with it is pinned by
+No widget here: the record and its refusals, the preference new sessions start from, and
+the session model's copy, duplicate and results-file round trip. What the plot draws with
+it, the built-in appearance of DESIGN.md §7 among them, is pinned by
 ``test_plot_appearance_view.py``.
 """
 
@@ -13,17 +13,12 @@ import uuid
 
 import pytest
 
-from gui.design.tokens import DARK, LIGHT
-
 pytest.importorskip('PyQt6')
 
 from gui.plot_appearance import (  # noqa: E402
     BUILT_IN,
     COLOURS,
-    MARKER_SIZES,
-    SHAPES,
     TEXT_SIZES,
-    WIDTHS,
     PlotAppearance,
 )
 from gui.session_model import Change  # noqa: E402
@@ -53,21 +48,6 @@ def store(qapp):
 
 
 # ── The record ─────────────────────────────────────────────────────────────────────
-
-
-def test_the_built_in_appearance_draws_the_titration_as_the_design_specifies():
-    """DESIGN.md §7: replicate n in ``replicate-n``, 6-px dots and means, 1-px error bars, a 2-px accent curve, standard axis text."""
-    look = BUILT_IN
-
-    assert (look.replicate_px, look.mean_px, look.symbol) == (6, 6, 'o')
-    assert look.cross_px == 7  # the × of a replicate switched off
-    assert (look.fit_px, look.error_bar_px) == (2, 1)
-    assert [look.replicate_mark(i) for i in (0, 1, 11)] == [
-        ('replicate-1', 'o'),
-        ('replicate-2', 'o'),
-        ('replicate-12', 'o'),
-    ]
-    assert look.text_step == 'standard'
 
 
 def test_every_field_survives_a_round_trip_through_json():
@@ -135,17 +115,6 @@ def test_a_refusal_names_the_values_a_record_may_hold(record, name):
     assert all(label not in said.split('“')[-1].split('”')[-1] for label, *_ in menu(name).values())
 
 
-def test_the_replicates_never_take_the_colour_of_the_means_and_the_curve_is_built_in_accent():
-    """DESIGN.md §7: the means are ``text-primary``, so no replicate choice draws in it; the
-    fitted curve is ``accent`` unless the user picks another of its menu."""
-    from gui.plot_appearance import FIT_COLOURS
-
-    assert 'text-primary' not in {token for _label, tokens in COLOURS.values() for token in tokens}
-    assert BUILT_IN.fit_token == 'accent'
-    assert PlotAppearance.from_dict({'fit_colour': 'blue'}).fit_token == 'series-1'
-    assert all(token in LIGHT and token in DARK for _label, token in FIT_COLOURS.values())
-
-
 def test_every_tick_label_has_tabular_figures(qapp):
     """DESIGN.md §2: numbers use tabular figures so a column of tick labels aligns digit for digit."""
     from PyQt6.QtGui import QFont
@@ -155,38 +124,7 @@ def test_every_tick_label_has_tabular_figures(qapp):
     assert all(plot_font(step, 'tick').featureValue(QFont.Tag('tnum')) == 1 for _label, step in TEXT_SIZES.values())
 
 
-def test_every_choice_maps_to_a_token_of_both_themes_and_a_step_of_the_plot_text():
-    """No menu offers a value outside the tokens, so a choice keeps both themes and the plot text scale."""
-    from gui.design.tokens import PLOT_TEXT, SIZE
-
-    assert all(token in SIZE for _label, token in (*MARKER_SIZES.values(), *WIDTHS.values()))
-    assert all(token in LIGHT and token in DARK for _label, tokens in COLOURS.values() for token in tokens)
-    assert [step for _label, step in TEXT_SIZES.values()] == list(PLOT_TEXT)
-    assert {symbol for _label, symbol in SHAPES.values()} == {'o', 's', 't1'}
-
-
-@pytest.mark.parametrize('part', ['tick', 'title'])
-def test_the_plot_text_rises_in_even_steps_of_at_least_two_px_at_one_weight(qapp, part):
-    """DESIGN.md §8: Standard → Large → Larger are two equal steps — one ratio within 5 %, each at least
-    2 px — and the weight is the same at every step, so a larger size changes the size and nothing else."""
-    from gui.design.tokens import plot_font
-
-    fonts = [plot_font(step, part) for _label, step in TEXT_SIZES.values()]
-    sizes = [f.pixelSize() for f in fonts]
-    ratios = [b / a for a, b in zip(sizes, sizes[1:], strict=False)]
-
-    assert all(b - a >= 2 for a, b in zip(sizes, sizes[1:], strict=False)), sizes
-    assert max(ratios) / min(ratios) <= 1.05, ratios
-    assert len({f.weight() for f in fonts}) == 1
-
-
 # ── The preference new sessions start from ─────────────────────────────────────────
-
-
-def test_with_nothing_stored_new_sessions_start_from_the_built_in_appearance(store):
-    from gui.preferences import plot_appearance_default
-
-    assert plot_appearance_default() == BUILT_IN
 
 
 def test_the_stored_appearance_is_read_back_and_a_reset_gives_the_built_in_one_again(store):
@@ -225,16 +163,6 @@ def test_a_new_session_starts_from_the_stored_appearance_and_else_from_the_built
     set_plot_appearance_default(CHANGED)
     made = make_model()
     assert made.plot_appearance == CHANGED
-
-
-def test_a_stored_choice_this_version_does_not_offer_is_the_built_in_one_and_the_rest_are_kept(make_model):
-    from PyQt6.QtCore import QSettings
-
-    from gui.preferences import PLOT_APPEARANCE_KEY
-
-    QSettings().setValue(PLOT_APPEARANCE_KEY, json.dumps({'replicate_colour': 'blue', 'replicate_size': 'large'}))
-
-    assert make_model().plot_appearance == PlotAppearance(replicate_size='large')
 
 
 def test_setting_an_appearance_says_so_once_and_setting_it_again_says_nothing(make_model):

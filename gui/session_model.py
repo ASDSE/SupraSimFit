@@ -431,13 +431,16 @@ def _open_note(result: FitResult) -> str:
 
 
 def _bounds_text(lo: float, hi: float, unit: str) -> str:
-    """A parameter's bounds in plain text, written as their fields write them: ``1 × 10⁻⁸ to 1 × 10¹² M⁻¹``, or
-    ``from 0 a.u. with no upper limit``."""
-    shown_unit = fmt_unit_pretty(unit)
-    low = field_text(lo)
+    """A parameter's bounds in plain text, written as their fields write them: ``1 × 10⁻⁸ to 1 × 10¹² M⁻¹``,
+    ``from 0 a.u. with no upper limit``, ``up to 5 a.u. with no lower limit`` or ``empty, with no limit``."""
+    unit_text = f' {fmt_unit_pretty(unit)}'.rstrip()
+    if math.isinf(lo) and math.isinf(hi):
+        return 'empty, with no limit'
+    if math.isinf(lo):
+        return f'up to {field_text(hi)}{unit_text} with no lower limit'
     if math.isinf(hi):
-        return f'from {low}{f" {shown_unit}" if shown_unit else ""} with no upper limit'
-    return f'{low} to {field_text(hi)} {shown_unit}'.rstrip()
+        return f'from {field_text(lo)}{unit_text} with no upper limit'
+    return f'{field_text(lo)} to {field_text(hi)}{unit_text}'
 
 
 def _left_out_text(result: FitResult, replica_ids: Sequence[str]) -> str:

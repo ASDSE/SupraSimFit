@@ -24,7 +24,6 @@ from core.data_processing.preprocessing import apply_preprocessing
 from core.io import load_measurements, load_measurements_multi
 from core.io.formats.bmg_reader import BMG_METADATA_KEY, BMG_PLACEHOLDER_KEY
 from core.io.formats.ensight_reader import ENSIGHT_CHANNEL_COLUMN, ENSIGHT_METADATA_KEY, format_channel_label
-from core.io.formats.jasco_reader import JASCO_METADATA_KEY
 from core.io.registry import READERS, get_reader
 from core.units import Q_
 from gui.plotting.labels import parse_number
@@ -58,7 +57,7 @@ FORMATS = {
     'XlsxReader': 'Excel workbook',
 }
 
-_METADATA_KEYS = (BMG_PLACEHOLDER_KEY, BMG_METADATA_KEY, ENSIGHT_METADATA_KEY, JASCO_METADATA_KEY)
+_METADATA_KEYS = (BMG_PLACEHOLDER_KEY, BMG_METADATA_KEY, ENSIGHT_METADATA_KEY)
 
 
 def readable_extensions() -> list[str]:

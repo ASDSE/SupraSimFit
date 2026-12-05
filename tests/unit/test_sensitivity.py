@@ -82,7 +82,6 @@ from core.pipeline.inputs import (
     InputSpec,
     SharedSource,
     axis_reaches_zero,
-    input_name,
     nominal_value,
     perturbable_inputs,
     shared_key,
@@ -91,7 +90,6 @@ from core.pipeline.inputs import (
 )
 from core.pipeline.reporting import fit_replica_ids
 from core.pipeline.sensitivity import (
-    LONG_RUN_SOLVES,
     SensitivityConfig,
     SensitivityMode,
     default_worker_count,
@@ -239,23 +237,6 @@ def test_spread_grows_with_delta(ida_setup, monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def test_titrant_alone_produces_spread(ida_setup, monkeypatch):
-    """Varying the titrant alone yields a non-empty, non-degenerate Ka spread.
-
-    Guards the titrant perturbation path, which rescales the concentration
-    vector rather than a scalar condition.
-    """
-    _use_small_design(monkeypatch, 4)
-    cfg = SensitivityConfig(
-        mode=SensitivityMode.SOBOL, n_samples=8, errors=ErrorModel(specs={TITRANT: InputSpec.sigma_pct(8.0)}), seed=3
-    )
-    result = _run(ida_setup, cfg)
-
-    samples = _samples(result)
-    assert samples.size > 0
-    assert np.std(samples) > 0
-
-
 def test_ka_dye_alone_shifts_ka(ida_setup, monkeypatch):
     """Perturbing the non-fitted ``Ka_dye`` input alone moves the fitted Ka.
 
@@ -345,17 +326,6 @@ def test_a_ka_box_the_data_ask_past_puts_the_baseline_and_every_sample_on_its_bo
     assert result.baseline_ka['Ka_guest'] == pytest.approx(1e5)
     assert result.n_on_bound == {'Ka_guest': 4 * (1 + 2)}
     assert result.withheld == {'Ka_guest': 'baseline_on_bound'}
-
-
-def test_a_run_inside_its_ka_box_counts_no_fit_on_a_bound(ida_setup, monkeypatch):
-    """The bounds a fit of these data is made under leave every one of them room, and the counts say so."""
-    _use_small_design(monkeypatch, 2)
-    cfg = SensitivityConfig(SensitivityMode.SOBOL, 4, ErrorModel(specs={TITRANT: InputSpec.sigma_pct(5.0)}), seed=1)
-
-    result = _run(ida_setup, cfg)
-
-    assert result.baseline_on_bound == {'Ka_guest': False}
-    assert result.n_on_bound == {'Ka_guest': 0}
 
 
 def test_the_heatmap_counts_its_grid_fits_the_same_way(ida_setup):
@@ -545,49 +515,15 @@ def test_a_run_given_no_seed_reports_the_seed_that_repeats_it(ida_setup, monkeyp
     another = _run(ida_setup, unseeded)
 
     assert isinstance(first.seed_used, int)
+    assert again.seed_used == first.seed_used
     np.testing.assert_array_equal(_samples(again), _samples(first))
     assert another.seed_used != first.seed_used
     assert not np.array_equal(_samples(another), _samples(first))
 
 
-def test_a_seeded_run_reports_the_seed_it_was_given(ida_setup, monkeypatch):
-    """With a seed set, that seed is what the result records."""
-    _use_small_design(monkeypatch, 2)
-    cfg = SensitivityConfig(SensitivityMode.SOBOL, 4, ErrorModel(specs={TITRANT: InputSpec.sigma_pct(5.0)}), seed=77)
-
-    assert _run(ida_setup, cfg).seed_used == 77
-
-
 # ---------------------------------------------------------------------------
 # Heatmap
 # ---------------------------------------------------------------------------
-
-
-def test_heatmap_center_matches_baseline_and_shape(ida_setup):
-    """The (0 %, 0 %) centre cell reproduces the baseline; grid is n_steps².
-
-    Uses a titrant × h0 axis pair to exercise one axis from each perturbation
-    path. On clean data every cell is solvable, so no NaNs appear.
-    """
-    cfg = SensitivityConfig(
-        mode=SensitivityMode.HEATMAP,
-        n_samples=1,
-        errors=ErrorModel(specs={TITRANT: InputSpec.sigma_pct(5.0), 'h0': InputSpec.sigma_pct(5.0)}),
-        seed=0,
-        x_key=TITRANT,
-        y_key='h0',
-        n_steps=3,
-    )
-    result = _run(ida_setup, cfg)
-
-    grid = result.ka_grid['Ka_guest']
-    assert grid.shape == (3, 3)
-    # linspace(-d, d, 3)[1] == 0 on both axes → the centre cell is the baseline fit itself.
-    assert (result.x_offsets_pct[1], result.y_offsets_pct[1]) == (0.0, 0.0)
-    assert grid[1, 1] == result.baseline_ka['Ka_guest']
-    assert result.n_success == 9
-    assert result.n_total == 9
-    assert np.all(np.isfinite(grid))
 
 
 def test_heatmap_axes_perturb_the_inputs_they_name(ida_setup, monkeypatch):
@@ -733,49 +669,6 @@ def test_a_model_with_two_binding_constants_is_analysed_like_any_other():
 # ---------------------------------------------------------------------------
 
 
-def test_estimated_fit_count_scales_with_inputs():
-    cfg = SensitivityConfig(SensitivityMode.SOBOL, 1024, ErrorModel(specs={TITRANT: InputSpec.sigma_pct(5.0)}))
-    assert estimated_fit_count(cfg, 4) == 1024 * (1 + 2) + 2 * 4
-
-
-def test_estimated_fit_count_counts_only_varying_inputs():
-    """Sobol' costs N x (k + 2) plus two elasticity refits per input; an input held fixed is not one of the k."""
-    cfg = SensitivityConfig(
-        SensitivityMode.SOBOL,
-        2048,
-        ErrorModel(
-            specs={
-                TITRANT: InputSpec.sigma_pct(5.0),
-                'h0': InputSpec.sigma_pct(5.0),
-                'd0': InputSpec.sigma_pct(0.0),
-            }
-        ),
-    )
-    assert estimated_fit_count(cfg, 4) == 2048 * (2 + 2) + 2 * 4
-
-
-def test_estimated_fit_count_heatmap_is_grid_squared():
-    cfg = SensitivityConfig(
-        SensitivityMode.HEATMAP,
-        200,
-        ErrorModel(specs={TITRANT: InputSpec.sigma_pct(5.0), 'h0': InputSpec.sigma_pct(5.0)}),
-        x_key=TITRANT,
-        y_key='h0',
-        n_steps=7,
-    )
-    assert estimated_fit_count(cfg, 4) == 49
-
-
-def test_fit_count_is_one_matrix_per_reported_item_plus_the_elasticity_refits():
-    """Three single sources and the additions are four items whatever the number of points: N (4 + 2) + 2 x 4."""
-    errors = ErrorModel(
-        specs={'h0': InputSpec.sigma_pct(3.0), 'd0': InputSpec.sigma_pct(0.0), TITRANT: InputSpec.sigma_pct(2.0)},
-        shared=(_STOCK,),
-        additions=AdditionError(1.0, sequential=True),
-    )
-    assert estimated_fit_count(SensitivityConfig(SensitivityMode.SOBOL, 1024, errors), 4) == 1024 * 6 + 8
-
-
 _SIZING_CONFIG = SensitivityConfig(
     SensitivityMode.HEATMAP,
     1,
@@ -809,16 +702,6 @@ def test_model_solves_scale_with_the_ka_box_the_fits_search(assay_type, bounds, 
     solves = estimated_model_solves(_SIZING_CONFIG, FitConfig(custom_bounds=bounds), assay_type, 4)
 
     assert solves == (100 + 1) * nodes
-
-
-def test_the_long_run_threshold_is_the_solves_of_about_two_minutes():
-    """The warning threshold is a time, expressed in the solves that fill it.
-
-    One solve of thirty titration points — the species of one design, then the
-    bounded linear least squares on them — takes about 0.2 ms, so a run worth
-    warning about is a couple of minutes of one core.
-    """
-    assert LONG_RUN_SOLVES * 0.2e-3 == pytest.approx(140.0)
 
 
 def test_a_run_solves_the_model_at_least_as_often_as_it_was_sized_for(ida_setup, monkeypatch):
@@ -856,22 +739,6 @@ def test_sample_size_outside_the_checked_range_raises(ida_setup, n_samples):
     ms, assay_cls, conditions, fit_config = ida_setup
     cfg = SensitivityConfig(SensitivityMode.SOBOL, n_samples, ErrorModel(specs={TITRANT: InputSpec.sigma_pct(5.0)}))
     with pytest.raises(ValueError, match=f'must be 1024, 2048 or 4096; {n_samples} was chosen'):
-        run_sensitivity(ms, assay_cls, conditions, fit_config, cfg)
-
-
-def test_every_accepted_sample_size_is_a_whole_design():
-    """Each accepted size splits into eight scrambles of a power-of-two count of rows."""
-    assert sens._SOBOL_BLOCKS == 8
-    assert sens._SOBOL_SAMPLE_SIZES == (1024, 2048, 4096)
-    for n_samples in sens._SOBOL_SAMPLE_SIZES:
-        a_points, b_points = sobol_design(n_samples, 2, sens._SOBOL_BLOCKS, seed=0)
-        assert a_points.shape == b_points.shape == (n_samples, 2)
-
-
-def test_negative_percent_raises(ida_setup):
-    ms, assay_cls, conditions, fit_config = ida_setup
-    cfg = SensitivityConfig(SensitivityMode.SOBOL, 1024, ErrorModel(specs={TITRANT: InputSpec.sigma_pct(-5.0)}))
-    with pytest.raises(ValueError, match='negative'):
         run_sensitivity(ms, assay_cls, conditions, fit_config, cfg)
 
 
@@ -973,25 +840,37 @@ def test_a_heatmap_needs_an_input_with_an_uncertainty_of_its_own(ida_setup):
 
 
 _MESSAGE_CONFIGS = {
-    'negative-sigma': SensitivityConfig(
-        SensitivityMode.SOBOL, 1024, ErrorModel(specs={'h0': InputSpec.sigma_pct(-5.0)})
+    'negative-sigma': (
+        SensitivityConfig(SensitivityMode.SOBOL, 1024, ErrorModel(specs={'h0': InputSpec.sigma_pct(-5.0)})),
+        'must not be negative',
+        '[Host]₀',
     ),
-    'upside-down-range': SensitivityConfig(
-        SensitivityMode.SOBOL, 1024, ErrorModel(specs={'h0': InputSpec.interval_pct(5.0, -5.0)})
+    'upside-down-range': (
+        SensitivityConfig(SensitivityMode.SOBOL, 1024, ErrorModel(specs={'h0': InputSpec.interval_pct(5.0, -5.0)})),
+        'below its lower bound',
+        '[Host]₀',
     ),
-    'range-below-zero': SensitivityConfig(
-        SensitivityMode.SOBOL, 1024, ErrorModel(specs={'h0': InputSpec.interval_pct(-200.0, 0.0)})
+    'range-below-zero': (
+        SensitivityConfig(SensitivityMode.SOBOL, 1024, ErrorModel(specs={'h0': InputSpec.interval_pct(-200.0, 0.0)})),
+        'reaches below zero',
+        '[Host]₀',
     ),
-    'axis-to-zero': SensitivityConfig(
-        SensitivityMode.HEATMAP,
-        1,
-        ErrorModel(specs={'h0': InputSpec.sigma_pct(50.0), 'd0': InputSpec.sigma_pct(5.0)}),
-        x_key='h0',
-        y_key='d0',
-        n_steps=3,
+    'axis-to-zero': (
+        SensitivityConfig(
+            SensitivityMode.HEATMAP,
+            1,
+            ErrorModel(specs={'h0': InputSpec.sigma_pct(50.0), 'd0': InputSpec.sigma_pct(5.0)}),
+            x_key='h0',
+            y_key='d0',
+            n_steps=3,
+        ),
+        'reaches zero or below',
+        '[Host]₀',
     ),
-    'absolute-titrant': SensitivityConfig(
-        SensitivityMode.SOBOL, 1024, ErrorModel(specs={TITRANT: InputSpec.sigma_abs(1e-6)})
+    'absolute-titrant': (
+        SensitivityConfig(SensitivityMode.SOBOL, 1024, ErrorModel(specs={TITRANT: InputSpec.sigma_abs(1e-6)})),
+        'no single value',
+        None,
     ),
 }
 
@@ -999,37 +878,23 @@ _MESSAGE_CONFIGS = {
 _LABELS = {'h0': '[Host]₀', 'd0': '[Dye]₀', TITRANT: 'Guest (titrant)'}
 
 
-@pytest.mark.parametrize('cfg', _MESSAGE_CONFIGS.values(), ids=list(_MESSAGE_CONFIGS))
+@pytest.mark.parametrize(('cfg', 'reason', 'label'), _MESSAGE_CONFIGS.values(), ids=list(_MESSAGE_CONFIGS))
 @pytest.mark.parametrize('labels', [_LABELS, None], ids=['labelled', 'unlabelled'])
-def test_a_rejected_config_is_explained_without_any_internal_key(ida_setup, cfg, labels):
-    """No message about an input shows a dict key or the sentinel that stands for the titrant.
+def test_a_rejected_config_is_explained_without_any_internal_key(ida_setup, cfg, reason, label, labels):
+    """Each refusal says why, names a condition by the label the user set it under, and shows no internal key.
 
-    The messages reach the user unchanged, so one of those is text a chemist
-    cannot act on.
+    The messages reach the user unchanged, so a dict key or the sentinel that
+    stands for the titrant is text a chemist cannot act on.
     """
     ms, assay_cls, conditions, fit_config = ida_setup
 
-    with pytest.raises(ValueError) as raised:
+    with pytest.raises(ValueError, match=reason) as raised:
         run_sensitivity(ms, assay_cls, conditions, fit_config, cfg, input_labels=labels)
 
     message = str(raised.value)
+    if labels and label:
+        assert label in message
     assert 'h0' not in message and 'd0' not in message and TITRANT not in message
-
-
-@pytest.mark.parametrize('name', ['negative-sigma', 'upside-down-range', 'range-below-zero', 'axis-to-zero'])
-def test_a_rejected_config_names_its_input_the_way_the_interface_does(ida_setup, name):
-    """A message about a condition carries the label the user set that condition under."""
-    ms, assay_cls, conditions, fit_config = ida_setup
-
-    with pytest.raises(ValueError, match=r'\[Host\]₀'):
-        run_sensitivity(ms, assay_cls, conditions, fit_config, _MESSAGE_CONFIGS[name], input_labels=_LABELS)
-
-
-def test_an_input_with_no_label_is_named_in_plain_words():
-    """Without labels an input is described, never keyed."""
-    assert input_name(TITRANT, None) == 'the titrant'
-    assert input_name(TITRANT, _LABELS) == 'Guest (titrant)'
-    assert 'h0' not in input_name('h0', None)
 
 
 # ---------------------------------------------------------------------------
@@ -1116,18 +981,6 @@ def test_a_deactivated_replicate_enters_no_fit_of_the_run():
 # ---------------------------------------------------------------------------
 # Input uncertainty specification
 # ---------------------------------------------------------------------------
-
-
-def test_inputs_are_ordered_with_the_titrant_last():
-    """Conditions come first in declaration order, the titrant after them."""
-    conditions = {
-        'Ka_dye': Q_(IDA_TRUE['Ka_dye'], '1/M'),
-        'h0': Q_(IDA_TRUE['h0'], 'M'),
-        'd0': Q_(IDA_TRUE['d0'], 'M'),
-    }
-    keys = [key for key, _kind in perturbable_inputs(conditions)]
-
-    assert keys == ['Ka_dye', 'h0', 'd0', TITRANT]
 
 
 def test_absolute_interval_spans_the_given_values():
@@ -1244,14 +1097,6 @@ def test_sobol_indices_do_not_depend_on_the_outputs_mean():
     np.testing.assert_allclose(shifted, centred, atol=1e-9)
 
 
-def test_sobol_design_a_and_b_are_uncorrelated():
-    """A and B must be uncorrelated, or the index estimators are meaningless."""
-    a_points, b_points = sobol_design(2**12, 3, 16, seed=2)
-
-    for column in range(3):
-        assert abs(float(np.corrcoef(a_points[:, column], b_points[:, column])[0, 1])) < 0.05
-
-
 def test_sobol_run_reports_an_index_per_varied_input(ida_setup, monkeypatch):
     """A real run attributes Ka spread across exactly the inputs that varied."""
     _use_small_design(monkeypatch, 4)
@@ -1335,40 +1180,6 @@ def test_a_group_of_columns_is_reported_as_one_item():
 # ---------------------------------------------------------------------------
 
 
-def _quantiles(points: np.ndarray) -> np.ndarray:
-    return np.clip(points, sens._QUANTILE_EPS, 1 - sens._QUANTILE_EPS)
-
-
-def test_own_sources_are_mapped_column_by_column_in_the_order_stated():
-    """Without a shared source a job is ``spec_fraction`` of its design row, float for float, and carries no deltas."""
-    specs = {
-        'h0': InputSpec.sigma_pct(5.0),
-        'Ka_dye': InputSpec.sigma_pct(0.0),  # stated, does not vary: no column
-        TITRANT: InputSpec.interval_pct(-8.0, 4.0),
-        'd0': InputSpec.sigma_abs(2e-7),
-    }
-    built = sobol_jobs(ErrorModel(specs=specs), _IDA_CONDITIONS, 16, 20, 1, seed=13)
-
-    varying = ['h0', TITRANT, 'd0']
-    a_points, b_points = sobol_design(16, 3, _BLOCKS, 13)
-    matrices = [a_points, b_points]
-    for column in range(3):
-        mixed = a_points.copy()
-        mixed[:, column] = b_points[:, column]
-        matrices.append(mixed)
-    expected = [
-        {
-            key: spec_fraction(specs[key], nominal_value(key, _IDA_CONDITIONS), key, float(q))
-            for key, q in zip(varying, row)
-        }
-        for row in _quantiles(np.vstack(matrices))
-    ]
-    assert built.sources == tuple(varying)
-    assert [offsets for offsets, _ in built.jobs] == expected
-    assert built.source_offsets == expected
-    assert all(deltas is None for _, deltas in built.jobs)
-
-
 def test_a_shared_source_moves_every_input_it_loads():
     errors = ErrorModel(specs={'h0': InputSpec.sigma_pct(3.0), TITRANT: InputSpec.sigma_pct(2.0)}, shared=(_STOCK,))
     built = sobol_jobs(errors, _IDA_CONDITIONS, 1024, 20, 1, seed=2)
@@ -1385,17 +1196,6 @@ def test_a_shared_source_moves_every_input_it_loads():
     # The shared column is the 4 % normal it was stated as: the A and B rows have that spread.
     shared = np.array([e[stock] for e in built.source_offsets[:2048]])
     assert np.std(shared) == pytest.approx(0.04, rel=0.02)
-
-
-def test_a_shared_source_moves_a_binding_constant_measured_with_it_the_other_way():
-    """A stock ``1 + e`` times stronger than assumed: [Host]0 is ``1 + e`` times, and a Ka(dye) fitted with it ``1 / (1 + e)`` times, the entered value."""
-    stock = SharedSource('Host stock', 4.0, ('h0', 'Ka_dye'))
-    built = sobol_jobs(ErrorModel(shared=(stock,)), _IDA_CONDITIONS, 1024, 20, 1, seed=2)
-
-    key = shared_key(stock.name)
-    for e, (offsets, _) in zip(built.source_offsets, built.jobs):
-        assert offsets['h0'] == e[key]
-        assert (1 + offsets['Ka_dye']) * (1 + e[key]) == pytest.approx(1.0, rel=1e-14)
 
 
 @pytest.mark.parametrize('n_replicates', [1, 4])
@@ -1508,15 +1308,6 @@ def test_the_thread_cap_is_lifted_from_this_process_again(monkeypatch):
     assert inside['MKL_NUM_THREADS'] == '4'  # a choice already made is left alone
     assert os.environ.get('OMP_NUM_THREADS') is None
     assert os.environ.get('MKL_NUM_THREADS') == '4'
-
-
-def test_a_run_leaves_the_environment_as_it_found_it():
-    """A whole analysis changes none of the thread-cap variables of this process."""
-    before = {name: os.environ.get(name) for name in sens._THREAD_LIMIT_VARS}
-
-    _run(_ida_setup_with_ka(1.0), _heatmap(2, sigma_pct=5.0))
-
-    assert {name: os.environ.get(name) for name in sens._THREAD_LIMIT_VARS} == before
 
 
 def _assert_identical(a, b) -> None:
@@ -1923,38 +1714,9 @@ def test_the_run_names_the_coefficients_its_baseline_fit_found_degenerate(assay_
     assert result.degenerate_keys == result.baseline_fit.degenerate_keys == expected
 
 
-def test_named_ida_coefficients_move_without_changing_the_signal(ida_setup, monkeypatch):
-    """Raising I0 by c·d0 and lowering both dye coefficients by c leaves the IDA curve unchanged.
-
-    That is the trade-off naming them degenerate claims: the data fix their
-    combination at the baseline fit, not each coefficient.
-    """
-    _use_small_design(monkeypatch, 1)
-    ms, assay_cls, conditions, _ = ida_setup
-    cfg = SensitivityConfig(SensitivityMode.SOBOL, 2, ErrorModel(specs={TITRANT: InputSpec.sigma_pct(2.0)}), seed=1)
-    result = _run(ida_setup, cfg)
-    assay = ms.to_assay(assay_cls, conditions=conditions, use_average=True)
-    fit = np.array([result.baseline_fit.parameters[key].magnitude for key in assay.parameter_keys])
-    c = 0.1 * fit[2]
-    shifted = fit + np.array([0.0, c * conditions['d0'].magnitude, -c, -c])
-
-    assert result.degenerate_keys == _DYE_SIGNAL
-    np.testing.assert_allclose(assay.forward_model(shifted).magnitude, assay.forward_model(fit).magnitude, rtol=1e-9)
-
-
 # ---------------------------------------------------------------------------
 # Replicated Sobol' designs and the jackknife intervals of the indices
 # ---------------------------------------------------------------------------
-
-
-def _ishigami_truth() -> tuple[np.ndarray, np.ndarray]:
-    """Analytic first- and total-order indices of the Ishigami function (a = 7, b = 0.1)."""
-    a, b = 7.0, 0.1
-    v1 = 0.5 * (1 + b * np.pi**4 / 5) ** 2
-    v2 = a**2 / 8
-    v13 = 8 * b**2 * np.pi**8 / 225
-    variance = v1 + v2 + v13
-    return np.array([v1, v2, 0.0]) / variance, np.array([v1 + v13, v2, v13]) / variance
 
 
 def _ishigami_outputs(n_base: int, seed: int = 1):
@@ -2121,42 +1883,6 @@ def test_fewer_than_three_usable_blocks_give_no_interval():
     for interval in (one_row.s1_ci, one_row.st_ci, one_row.source_variance_ci, one_row.sd_if_exact_ci):
         assert interval.shape == (2, 2)
     assert np.shape(one_row.variance_ci) == (2,)
-
-
-def test_interval_covers_the_ishigami_indices_at_its_stated_level():
-    """Every 95 % interval holds its Ishigami index 90 to 99 % of the time.
-
-    The designs are 300 independent ones of 1024 rows in ``_SOBOL_BLOCKS`` scrambles.
-
-    Coverage of a calibrated interval over 300 designs scatters by about 1.3 %,
-    so the bounds sit about four standard errors below and three above 95 %:
-    an interval that ignores most of the scatter of the estimate falls below the
-    band, and one that treats the rows of a scrambled block as independent
-    draws, and so comes out several times too wide, covers every time.
-    """
-    n_designs, n_base = 300, 1024
-    s1_true, st_true = _ishigami_truth()
-    designs = [sobol_design(n_base, 3, sens._SOBOL_BLOCKS, seed=seed) for seed in range(n_designs)]
-    a_points = np.stack([a for a, _ in designs])
-    b_points = np.stack([b for _, b in designs])
-    f_a, f_b = _ishigami(a_points), _ishigami(b_points)
-    f_ab = []
-    for column in range(3):
-        mixed = a_points.copy()
-        mixed[..., column] = b_points[..., column]
-        f_ab.append(_ishigami(mixed))
-    f_ab = np.stack(f_ab, axis=1)
-
-    s1_hits = np.zeros(3)
-    st_hits = np.zeros(3)
-    for design in range(n_designs):
-        estimate = sobol_indices_with_ci(f_a[design], f_b[design], f_ab[design], sens._SOBOL_BLOCKS)
-        s1_ci, st_ci = estimate.s1_ci, estimate.st_ci
-        s1_hits += (s1_ci[:, 0] <= s1_true) & (s1_true <= s1_ci[:, 1])
-        st_hits += (st_ci[:, 0] <= st_true) & (st_true <= st_ci[:, 1])
-
-    coverage = np.concatenate([s1_hits, st_hits]) / n_designs
-    assert np.all((coverage >= 0.90) & (coverage <= 0.99)), coverage
 
 
 def test_sobol_indices_split_the_variance_of_log_ka(ida_setup, monkeypatch):

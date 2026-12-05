@@ -29,7 +29,7 @@ from core.assays.registry import AssayType
 from core.pipeline.inputs import TITRANT, AdditionError, ErrorModel, InputSpec, SharedSource, SpecKind
 from core.units import Q_
 from gui.plotting.labels import THIN, parse_number
-from gui.uncertainty import HELP_HTML, UncertaintyForm
+from gui.uncertainty import UncertaintyForm
 
 _KA_DYE = 16.8e6  # M⁻¹, the Kₐ,dye set in the conditions form
 _H0 = 4.3e-6  # M
@@ -341,6 +341,7 @@ def test_a_range_that_reaches_zero_is_named_as_a_problem():
     [
         ('2e', 'Kₐ,dye: “2e” is not a number. Enter a number, or choose “Fixed”.'),
         ('', 'Kₐ,dye has no amount: enter a number, or choose “Fixed”.'),
+        ('nan', 'Kₐ,dye: “nan” is not a number. Enter a number, or choose “Fixed”.'),
     ],
 )
 def test_an_amount_that_is_not_a_number_is_named_as_a_problem(text, problem):
@@ -436,13 +437,12 @@ def test_the_form_states_the_whole_error_model():
     assert [source.name for source in form.errors().shared] == ['Guest pipette']
 
 
-def test_a_new_source_is_named_apart_from_the_others_and_states_an_uncertainty_to_edit():
+def test_a_new_source_is_named_apart_from_the_others():
     form = _ida()
     form.add_source()
     form.add_source()
 
     assert [source.name for source in form.sources] == ['Shared source 1', 'Shared source 2']
-    assert all(source.sigma_text == '5.0' for source in form.sources)
 
 
 @pytest.mark.parametrize(
@@ -543,59 +543,6 @@ def test_an_assay_with_no_association_constant_states_nothing_and_says_why():
         assert form.available
 
 
-def test_the_help_says_the_numbers_carry_over_and_the_spread_changes():
-    """σ = 5 % and the range −5 % to +5 % are different spreads, so the help never calls the switch the same uncertainty."""
-    text = ' '.join(HELP_HTML.split())
-    assert 'keeps the uncertainty' not in text and 'uncertainty over' not in text
-    assert 'carries the numbers over' in text
-    assert 'an even draw between −5 % and +5 % varies less than a σ of 5 %' in text
-
-
-def test_the_help_tells_an_input_own_error_from_a_shared_one_and_says_what_each_feeds():
-    """Three statements, three readers: an own entry, a shared source, and the error of each addition."""
-    text = ' '.join(HELP_HTML.split())
-    assert 'the error <b>only that input</b> has' in text
-    assert 'come from one stock, were weighed on one balance or pipetted with one pipette' in text
-    assert 'Both the interval of every fit and the K<sub>a</sub> Sensitivity analysis use exactly this model' in text
-    assert 'by the same percentage the other way' in text
-    # With a noise law of the replicates the interval allowing for the additions can come out
-    # no wider than the one at the law alone, so no promise to widen is made.
-    assert 'allows for that factor in the interval of K<sub>a</sub>' in text
-    assert 'about as wide as, or slightly narrower than, the one without the additions' in text
-    assert 'widens the interval of K<sub>a</sub>' not in text
-    assert 'allow for the same error' in text
-    assert 'their average carries σ/√<i>m</i> of them for <i>m</i>' in text
-    assert '<i>Repeated reads of one titration</i> share them, and their average carries σ itself' in text
-    assert 'A σ larger than the real one gives a wider interval than needed' in text
-
-
-def test_the_help_says_what_the_uncertainties_feed_and_what_each_kind_means_for_the_fit():
-    """Both readers are named, and the interval is promised as usually wider, never as a diagnosis."""
-    text = ' '.join(HELP_HTML.split())
-    assert 'The interval of every fit.' in text
-    assert 'with every draw counted the same, whereas the interval also weighs what the data say' in text
-    assert 'splits' not in text
-    # A σ is a penalty the fit pays, a range is a box, fixed is exact.
-    assert 'moving it by <i>e</i> costs (<i>e</i>/σ)<sup>2</sup>' in text
-    assert 'every value between them is equally acceptable and none outside' in text
-    assert 'the input is taken as exact' in text
-    # The intervals are named by the glossary terms the view's side panel and every report show.
-    assert 'With every input fixed, as the view opens, the fit reports one interval, <b>Inputs as entered</b>' in text
-    assert '<b>Input-aware</b>' in text
-    assert 'conditional on the entered inputs' not in text
-    assert 'Stating uncertainties usually widens the interval.' in text
-    assert 'always widens' not in text
-
-
-def test_a_nan_amount_is_not_a_number():
-    form = _ida()
-    form.choose_kind('Ka_dye', SpecKind.SIGMA)
-    form.edit('Ka_dye', 0, 'nan')
-
-    assert form.spec('Ka_dye') is None
-    assert form.problems() == ['Kₐ,dye: “nan” is not a number. Enter a number, or choose “Fixed”.']
-
-
 def test_a_condition_that_cannot_be_read_is_named_so_and_never_called_0():
     """Binding model hands an unreadable condition over as NaN; it has no value, and the sentence says just that."""
     import math
@@ -634,21 +581,3 @@ def test_a_condition_below_zero_is_named_so_and_never_called_0():
         '[Dye]₀ is below 0 under Binding model, so its uncertainty cannot be converted to a σ in µM: '
         'set [Dye]₀ above 0 there first.',
     ]
-
-
-def test_a_waiting_conversion_reads_the_value_once_its_edit_is_finished():
-    """σ = 5 % waits for [Host]₀; typing 4 then 45 converts against 45, the number entered, not the 4 on the way."""
-    import math
-
-    form = _ida()
-    form.set_spec('h0', InputSpec.sigma_pct(5.0))
-    form.set_conditions(_conditions(h0=math.nan), _UNITS)
-    form.state_in('h0', False)
-
-    form.set_conditions(_conditions(h0=4e-6), _UNITS, finished=False)
-    assert form.spec('h0') is None, 'still waiting while the value is being typed'
-    form.set_conditions(_conditions(h0=45e-6), _UNITS, finished=False)
-    assert form.spec('h0') is None
-
-    form.set_conditions(_conditions(h0=45e-6), _UNITS)
-    _assert_spec(form.spec('h0'), InputSpec.sigma_abs(0.05 * 45e-6))

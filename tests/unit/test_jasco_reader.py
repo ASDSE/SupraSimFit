@@ -1,7 +1,7 @@
 """Tests for the JASCO Spectra Manager CSV reader.
 
 Covers the parts of the format that vary file-to-file (NPOINTS, x-axis
-unit, presence/absence of extended-info sections) and the structural
+unit) and the structural
 anchors the reader leans on (``XYDATA`` marker, blank-line data
 terminator). Includes a golden-file check against the bundled
 ``cb7in30umbc_1-1.csv`` titration fixture.
@@ -22,7 +22,6 @@ REAL_FIXTURE = Path(__file__).parent.parent / 'data' / 'jasco' / 'cb7in30umbc_1-
 def _minimal_jasco(
     n_points: int = 3,
     x_unit: str = 'umol/L',
-    extra_extended: str = '',
     npoints_header: int | None = None,
 ) -> str:
     """Build a minimal JASCO-shaped CSV. n_points = real data rows; header
@@ -43,7 +42,6 @@ def _minimal_jasco(
         )
         + body
         + ('\n' if not body.endswith('\n') else '')
-        + extra_extended
     )
 
 
@@ -71,7 +69,6 @@ class TestParsing:
         if not REAL_FIXTURE.exists():
             pytest.skip('Real JASCO fixture missing')
         df = load_measurements(REAL_FIXTURE)
-        assert 'jasco_metadata' in df.attrs
         assert list(df.columns) == ['concentration', 'signal', 'replica']
         assert len(df) == 31
         assert (df['replica'] == 0).all()
@@ -81,27 +78,6 @@ class TestParsing:
         assert df['concentration'].iloc[-1] == pytest.approx(46.1739e-6, rel=1e-6)
         assert df['signal'].iloc[0] == pytest.approx(11.4842)
         assert df['signal'].iloc[-1] == pytest.approx(1594.92)
-
-    def test_metadata_round_trips(self):
-        if not REAL_FIXTURE.exists():
-            pytest.skip('Real JASCO fixture missing')
-        df = JascoReader().read(REAL_FIXTURE)
-        meta = df.attrs['jasco_metadata']
-        assert meta['header']['ORIGIN'] == 'JASCO'
-        assert meta['header']['NPOINTS'] == '31'
-        # Titrant stock — should be present in [Measurement Information]
-        titrant = meta['sections']['Measurement Information']['Titrant conc.']
-        assert '354' in titrant and 'umol/L' in titrant
-        # Ex/Em wavelengths
-        meas = meta['sections']['Measurement Information']
-        assert meas['Ex wavelength'] == '415.0 nm'
-        assert meas['Em wavelength'] == '555.0 nm'
-
-    def test_variable_npoints(self, tmp_path):
-        p = tmp_path / 'many.csv'
-        p.write_text(_minimal_jasco(n_points=7))
-        df = JascoReader().read(p)
-        assert len(df) == 7
 
     @pytest.mark.parametrize(
         'unit,expected_first_step_M',
@@ -138,56 +114,6 @@ class TestParsing:
         p.write_text(_minimal_jasco(x_unit='floops'))
         with pytest.raises(ValueError, match='floops'):
             JascoReader().read(p)
-
-    def test_repeated_keys_preserved_as_list(self):
-        """Real JASCO exports stack accessories — both must survive."""
-        if not REAL_FIXTURE.exists():
-            pytest.skip('Real JASCO fixture missing')
-        df = JascoReader().read(REAL_FIXTURE)
-        meas = df.attrs['jasco_metadata']['sections']['Measurement Information']
-        accessory = meas['Accessory']
-        accessory_sn = meas['Accessory S/N']
-        assert isinstance(accessory, list)
-        assert isinstance(accessory_sn, list)
-        # The bundled file lists STR-812 + ATS-827; both must be retained.
-        assert 'STR-812' in accessory
-        assert 'ATS-827' in accessory
-        # And serial numbers should be paired, not collapsed.
-        assert len(accessory) == len(accessory_sn) == 2
-
-    def test_single_key_still_returns_string(self, tmp_path):
-        """Non-duplicate keys keep the plain-string value type."""
-        p = tmp_path / 'single.csv'
-        extra = dedent(
-            """
-            [Measurement Information]
-            Instrument name,FP-8300
-            """
-        )
-        p.write_text(_minimal_jasco(extra_extended=extra))
-        df = JascoReader().read(p)
-        section = df.attrs['jasco_metadata']['sections']['Measurement Information']
-        assert section['Instrument name'] == 'FP-8300'
-        assert isinstance(section['Instrument name'], str)
-
-    def test_extended_info_parsed(self, tmp_path):
-        extra = dedent(
-            """
-            ##### Extended Information
-            [Comments]
-            Sample name,foo
-
-            [Measurement Information]
-            Ex wavelength,415.0 nm
-            Em wavelength,555.0 nm
-            """
-        )
-        p = tmp_path / 'ext.csv'
-        p.write_text(_minimal_jasco(extra_extended=extra))
-        df = JascoReader().read(p)
-        sections = df.attrs['jasco_metadata']['sections']
-        assert sections['Comments']['Sample name'] == 'foo'
-        assert sections['Measurement Information']['Ex wavelength'] == '415.0 nm'
 
 
 class TestDispatch:
