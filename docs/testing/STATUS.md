@@ -71,3 +71,23 @@ the owner.
 - **Measurements:** none. The base is `main` at `2ce379a9`.
 - **Open questions for the owner:** whether *DBA* in the paper includes the two stepwise
   models (see `brief.md`).
+
+### Stage 1 — core property catalogue
+
+- **Pull request:** PR_LINK.
+- **Decisions** (the owner, in the Stage 1 session; recorded in `properties.md`): *DBA* in the
+  paper includes both 1:1 directions and both stepwise models; results files of earlier
+  releases are to be refused; claim 8 includes predicted precision; the meaning of claim 7's
+  comparison with the replicate SD is not yet known.
+- **Artefacts:** `docs/testing/properties.md` — 136 properties in 14 sections (equilibrium
+  models, assays and dilution, units and data handling, the fit, noise law, intervals,
+  uncertain inputs, additions, model checking, sensitivity and budget, simulation, results
+  files, the bit-identical path, fail-fast contracts), the claim mapping, the proposed
+  noise-free accuracy of Ka (10⁻⁶ decade where the design identifies Ka), and the Wolfram
+  inputs W1–W7 that derive the closed forms.
+- **Measurements:** none; no suite run. The base is `main` at `368a108c`.
+- **Open questions for the owner:** sign-off of the catalogue and the claim mapping; the
+  noise-free accuracy; what claim 7's comparison means; whether refusing old results files
+  (RF-4, not met by the present code) becomes an issue and a pull request of its own; whether
+  `validation/` should store the two rates no check claims (SM-6 width prediction, NL-5 share
+  set); the convenience tolerances proposed in FT-2 and CI-12.
