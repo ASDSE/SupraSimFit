@@ -15,8 +15,9 @@ track after it.
 
 ## What the paper claims
 
-A paper on SupraSimFit is in preparation. It covers the IDA, GDA and DBA assays. All eight
-claims are protected; some are still being worked out.
+A paper on SupraSimFit is in preparation. It covers the IDA, GDA and DBA assays; DBA covers
+the 1:1 direct-binding assay in both directions and both stepwise models (1:2 and 2:1). All
+eight claims are protected; some are still being worked out.
 
 SupraSimFit:
 
@@ -27,8 +28,7 @@ SupraSimFit:
 5. treats the error of the titrant additions correctly for sequential additions and for
    independently prepared samples;
 6. corrects for dilution by the titrant;
-7. states a total uncertainty budget, which exceeds the replicate standard deviation on
-   measured cuvette data;
+7. states a total uncertainty budget;
 8. supports planning an experiment by forward simulation.
 
 The paper draft is not an input to any stage. The code and the documentation say **what
@@ -106,8 +106,3 @@ pull requests of the pass and the knowledge-graph commits that follow each merge
 - Removal of a test that guards a claim of the paper.
 - Each change to `gui/` source.
 - The merge of every pull request.
-
-## Open questions
-
-- Does *DBA* in the paper include the two stepwise models (1:2 and 2:1), or the 1:1
-  direct-binding assay in both directions only?
