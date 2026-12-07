@@ -65,7 +65,7 @@ the owner.
 
 ### Stage 0 — setup
 
-- **Pull request:** to be filled in once opened.
+- **Pull request:** [ASDSE/SupraSimFit#63](https://github.com/ASDSE/SupraSimFit/pull/63).
 - **Decisions:** the staging above; the requirements in `brief.md`.
 - **Artefacts:** `docs/testing/brief.md`, `docs/testing/STATUS.md`.
 - **Measurements:** none. The base is `main` at `2ce379a9`.
