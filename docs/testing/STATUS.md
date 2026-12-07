@@ -92,3 +92,25 @@ the owner.
   forms; `docs/testing/brief.md` updated as above.
 - **Measurements:** none; no suite run. The base is `main` at `368a108c`.
 - **Open questions for the owner:** sign-off of the catalogue and the claim mapping.
+- **Coordinator's verdict** (at `5b4760b5`): ready for the owner's sign-off.
+  - *Verified.* The pull request changes three files under `docs/testing/` and nothing
+    else. The session's log shows no file opened under `tests/`, `gui/` or `docs/design/`;
+    it read `core/` as public signatures and docstrings, the registry, and a few lines of
+    `validation/scenarios.py` and `validation/generate.py` for the definition of K·c. All
+    six Wolfram derivations of the appendix were run again and give the recorded results.
+    All 136 entries carry conditions, source, oracle, kind, cost, claim and basis. Three
+    statements cited from `docs/scientific-summary.md` were looked up and are there. The
+    seven decisions of the owner are applied as given.
+  - *Not verified.* Whether each statement is scientifically right: 16 entries rest on a
+    Wolfram derivation, 20 carry an inference of the stage marked **[I]**. Whether the
+    catalogue is complete against the software: the coordinator does not read `core/`; a
+    comparison with the layer table of `CLAUDE.md` shows no missing layer. About 47 entries
+    cite only the docstrings of `core/` — the readers, results files, fail-fast contracts
+    and simulation — and state what the code says of itself.
+  - *Basis of the 10⁻⁴ decade.* The first version of the catalogue (`9bc38b61`) derived a
+    design-strength measure in its appendix; by that table the engine resolves a noise-free
+    Ka at least twenty times finer than 10⁻⁴ decade across K·c from 0.01 to 10⁴. The
+    coordinator computed that margin from the table; no fit was run.
+  - *For the owner.* Sign-off of the catalogue and the claim mapping. Sections C (data
+    handling), K (simulation), L (results files) and N (fail-fast) rest on docstrings alone
+    and are the ones to read first.
