@@ -74,7 +74,7 @@ the owner.
 
 ### Stage 1 — core property catalogue
 
-- **Pull request:** PR_LINK.
+- **Pull request:** [ASDSE/SupraSimFit#64](https://github.com/ASDSE/SupraSimFit/pull/64).
 - **Decisions** (the owner, in the Stage 1 session; recorded in `properties.md`): *DBA* in the
   paper includes both 1:1 directions and both stepwise models; results files of earlier
   releases are to be refused; claim 8 includes predicted precision; the meaning of claim 7's
