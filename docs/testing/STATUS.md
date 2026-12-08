@@ -22,6 +22,13 @@ pass over from these two files.
 - **Verdicts.** The coordinator re-runs the commands a pull request records — a sample
   where a full run is long — and commits its verdict to that pull request's branch, in
   this file only: what it verified, what it could not, what the owner decides.
+- **No force.** No session uses a force option (`git add -f`, `--force`, `--no-verify`) or
+  commits a git-ignored file. Where a step seems to need one, it stops and asks the owner.
+- **Heavy runs** start on mains power only (`pmset -g batt`), use at most 8 workers and run
+  under `nice -n 15`. Before a single run of more than one hour the owner gets the estimate
+  and gives the go-ahead.
+- **Evidence data** live in `docs/testing/evidence/data/`, git-ignored, and reach each new
+  worktree from the main checkout through `.worktreeinclude`.
 
 ## Checks on a pull request
 
@@ -32,10 +39,16 @@ Every pull request of the pass:
 
 A pull request that changes tests, code or dependencies also shows:
 
-- the full suite passes;
-- for the module it touches, measured on its own base and on its head: every mutant killed
-  before is still killed, and every line covered before is still covered;
-- each new test fails when its property is deliberately broken.
+- the suite gives no failure that its base does not give;
+- each new or replacement test fails when the property it checks is deliberately broken in
+  the code; the pull request records the break and the failing output;
+- a test is removed only where it checks no property of a catalogue, or where another test,
+  named in the pull request, checks the same property; in the fit engine (`core/models/`,
+  `core/assays/`, `core/optimizer/`, `core/pipeline/`) that other test is first shown to fail
+  under such a break;
+- the removal of a test that guards a claim of the paper carries the owner's sign-off;
+- the lines left with no test, listed as information — coverage is no criterion;
+- the number of tests and the runtime before and after.
 
 A pull request that changes documents only runs no suite. Every measurement records the
 commit it was taken at and the command that produced it.
@@ -57,6 +70,10 @@ commit it was taken at and the command that produced it.
 Stage 2 measures and reads no catalogue, so it does not wait for the sign-off of Stage 1.
 Stages 4 and 7 measure before and after on their own base, and check their module's test
 files against the plan as they stand on that base.
+
+The tests of `validation/` stay as they are during Stages 3 and 4. A short step after Stage 4
+reviews them by the same standard: what checks the arithmetic of scoring and judging a rate
+stays. Mutation testing is no part of the pass (Stage 2 in the log).
 
 ## Log
 
@@ -152,8 +169,8 @@ the owner.
   test, 1 098 by no one, 3 540 by exactly one test; 302 tests execute a statement no other
   test executes. Five functions of `core/` are executed by no test. History of 125 files
   under `tests/`: 645 changes in 179 commits (feat 323, fix 177, test 70, refactor 42).
-- **Open questions for the owner:**
-  - Coverage of `validation/` was not measured; 210 tests exercise it, so what they alone
-    protect is not shown. Measure it (one serial coverage run, about 50 min)?
+- **Open questions for the owner:** none. Coverage of `validation/` was not measured (210
+  tests exercise it); the owner decided against the extra run, and those tests are reviewed
+  after Stage 4.
 - **For Stage 3:** three tests with a wall-clock limit failed under the load of the
   mutation work and pass in every serial run (`evidence.md` §3.5).

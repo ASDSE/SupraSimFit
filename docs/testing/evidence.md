@@ -343,8 +343,8 @@ A time-boxed pilot on `core/models/` stays possible later, only if the owner ask
 - **Mutation testing** — dropped (§6).
 - **Coverage of `validation/`.** 210 tests (`tests/unit/test_validation_*.py`) exercise
   `validation/`; coverage was measured for `core/` and `gui/` only, so what those tests
-  alone execute in `validation/` is not shown. Adding `validation` to `source` in
-  `evidence/coveragerc` would measure it.
+  alone execute in `validation/` is not shown. The owner decided against the extra run;
+  those tests are reviewed after Stage 4.
 - **Branch coverage.** Lines only; two tests that execute the same lines through different
   branches look alike here.
 - **What a test asserts.** Coverage records what a test executes, not what it checks.

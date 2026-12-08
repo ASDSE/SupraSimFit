@@ -8,7 +8,8 @@ stages and their state are in `STATUS.md`.
 The tests protect what SupraSimFit must guarantee: correct science, intact data, and
 contracts that fail loudly. The pass leaves a leaner suite in which every test names what
 it protects. The outcome to avoid is a silent math or unit error, or the loss of a test
-that guards against one.
+that guards against one. Covering every line is no goal: a test earns its place by what it
+verifies.
 
 The whole suite is in scope, the GUI tests included. The core track runs first, the GUI
 track after it.
@@ -95,6 +96,8 @@ output stays identical.
 once and gets an issue. No test asserts the faulty behaviour: the migration PR carries a
 test of the correct behaviour, marked as a known failure that links the issue. The fix is
 a pull request of its own, merged before the next stage starts.
+
+**`Readme.md` is not guarded by tests.** Its wording is not a requirement of the suite.
 
 All other work on the repository is on hold while the pass runs. `main` moves by the
 pull requests of the pass and the knowledge-graph commits that follow each merge.
