@@ -221,3 +221,4 @@ graphify-out/.graphify_partition_cache.json
 .graphify_python
 graph.html
 
+docs/testing/evidence/data/

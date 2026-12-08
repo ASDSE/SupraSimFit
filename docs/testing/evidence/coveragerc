@@ -1,0 +1,9 @@
+# Coverage settings of the per-test coverage run in docs/testing/evidence.md.
+# Normal test runs do not read this file.
+[run]
+source = core, gui
+branch = false
+core = ctrace
+patch = subprocess
+parallel = true
+data_file = ${EVIDENCE_COVERAGE_DIR}/.coverage

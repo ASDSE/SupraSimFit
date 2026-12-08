@@ -22,6 +22,13 @@ pass over from these two files.
 - **Verdicts.** The coordinator re-runs the commands a pull request records — a sample
   where a full run is long — and commits its verdict to that pull request's branch, in
   this file only: what it verified, what it could not, what the owner decides.
+- **No force.** No session uses a force option (`git add -f`, `--force`, `--no-verify`) or
+  commits a git-ignored file. Where a step seems to need one, it stops and asks the owner.
+- **Heavy runs** start on mains power only (`pmset -g batt`), use at most 8 workers and run
+  under `nice -n 15`. Before a single run of more than one hour the owner gets the estimate
+  and gives the go-ahead.
+- **Evidence data** live in `docs/testing/evidence/data/`, git-ignored, and reach each new
+  worktree from the main checkout through `.worktreeinclude`.
 
 ## Checks on a pull request
 
@@ -32,10 +39,16 @@ Every pull request of the pass:
 
 A pull request that changes tests, code or dependencies also shows:
 
-- the full suite passes;
-- for the module it touches, measured on its own base and on its head: every mutant killed
-  before is still killed, and every line covered before is still covered;
-- each new test fails when its property is deliberately broken.
+- the suite gives no failure that its base does not give;
+- each new or replacement test fails when the property it checks is deliberately broken in
+  the code; the pull request records the break and the failing output;
+- a test is removed only where it checks no property of a catalogue, or where another test,
+  named in the pull request, checks the same property; in the fit engine (`core/models/`,
+  `core/assays/`, `core/optimizer/`, `core/pipeline/`) that other test is first shown to fail
+  under such a break;
+- the removal of a test that guards a claim of the paper carries the owner's sign-off;
+- the lines left with no test, listed as information — coverage is no criterion;
+- the number of tests and the runtime before and after.
 
 A pull request that changes documents only runs no suite. Every measurement records the
 commit it was taken at and the command that produced it.
@@ -57,6 +70,10 @@ commit it was taken at and the command that produced it.
 Stage 2 measures and reads no catalogue, so it does not wait for the sign-off of Stage 1.
 Stages 4 and 7 measure before and after on their own base, and check their module's test
 files against the plan as they stand on that base.
+
+The tests of `validation/` stay as they are during Stages 3 and 4. A short step after Stage 4
+reviews them by the same standard: what checks the arithmetic of scoring and judging a rate
+stays. Mutation testing is no part of the pass (Stage 2 in the log).
 
 ## Log
 
@@ -114,3 +131,67 @@ the owner.
   - *For the owner.* Sign-off of the catalogue and the claim mapping. Sections C (data
     handling), K (simulation), L (results files) and N (fail-fast) rest on docstrings alone
     and are the ones to read first.
+
+### Stage 2 — evidence run
+
+- **Pull request:** [ASDSE/SupraSimFit#67](https://github.com/ASDSE/SupraSimFit/pull/67).
+- **Decisions** (the owner, through the coordinator, 2026-12-07/08):
+  - The four tests that fail on the base (`f4658958`) are recorded as failing, not fixed;
+    no issue for the three that read `Readme.md`. The fourth,
+    `test_the_point_weights_of_the_run_reach_every_worker_process`, was examined: the
+    behaviour it names holds in the present code (a run shows it), and the test indexes a
+    result element that `232558b4` removed. No issue opened. The check on this pull
+    request is that the suite's result equals the base's: the same four failures and no
+    other. It holds: the branch fails the same 4 tests and no other; its extra cases are
+    the documentation scan over this stage's files, one per file, all passing
+    (`evidence.md` §1).
+  - Heavy runs only on AC power, at most 8 workers, under `nice -n 15`.
+  - **Mutation testing dropped on 2026-12-08.** The owner's words: "I decided it is not
+    worth its cost here (long runs on the fit engine, heavy triage of survivors, and it
+    does not show which tests are redundant)." Its dependency (mutmut) and configuration
+    were removed. Numbers taken before the decision: 16 324 mutants of `core/` in 48 files;
+    every covering test against every mutant would take 5 039 CPU-hours (about 26 days at
+    8 workers); a timing sample of 40 random mutants (seed 20261208) ran in 720 s at 8
+    workers — 24 killed, 1 survived, 15 segmentation faults caused by fork isolation on
+    macOS. A time-boxed pilot on `core/models/` stays possible later, and only if the owner
+    asks for it.
+- **Artefacts:** `docs/testing/evidence.md`; scripts under `docs/testing/evidence/scripts/`;
+  coverage settings `docs/testing/evidence/coveragerc` and `coveragerc-sysmon`;
+  development dependencies pytest-cov and pytest-xdist. The data files (durations,
+  per-test coverage, the tests × statements matrix, unique and unexecuted statements,
+  per-file join, git history) are not committed: they live in the git-ignored
+  `docs/testing/evidence/data/`, which `.worktreeinclude` copies from the main checkout
+  into each new worktree (owner's decision, 2026-12-08). The coordinator copies them into
+  the main checkout after the merge.
+- **Measurements** (details and commands in `evidence.md`): 2 569 tests; serial run
+  2 068.6 s at `f4658958` on an idle machine on AC; 168 tests of 1 s or more take 88.9 %
+  of the time. Coverage of `core/` and `gui/`: 19 081 statements, 17 879 executed by a
+  test, 1 098 by no one, 3 540 by exactly one test; 302 tests execute a statement no other
+  test executes. Five functions of `core/` are executed by no test. History of 125 files
+  under `tests/`: 645 changes in 179 commits (feat 323, fix 177, test 70, refactor 42).
+- **Open questions for the owner:** none. Coverage of `validation/` was not measured (210
+  tests exercise it); the owner decided against the extra run, and those tests are reviewed
+  after Stage 4.
+- **For Stage 3:** three tests with a wall-clock limit failed under the load of the
+  mutation work and pass in every serial run (`evidence.md` §3.5).
+- **Coordinator's verdict** (at `c9811944`): ready for the owner's merge.
+  - *Verified.* The pull request changes 16 files: documents and scripts under
+    `docs/testing/`, one line each in `.gitignore` and `.worktreeinclude`, and the two
+    development dependencies; nothing under `core/`, `validation/`, `gui/` or `tests/`, no
+    git-ignored file, no trace of mutation testing; numpy and scipy are at the versions of
+    `main`. Run again by the coordinator: the four failing tests fail on `main` with the
+    recorded messages; the history script reproduces both history files byte for byte; the
+    per-file join reproduces `by_test_file.csv` byte for byte; every total of §1, §3 and §4
+    of `evidence.md` recomputed from the data files equals the printed one; the worker
+    check of §1 prints the recorded four lines; `tests/unit/test_diagnostics.py` run alone
+    takes 23.9 s against the recorded 23.4 s, and its per-test statement counts equal the
+    recorded ones for 55 of its 56 tests.
+  - *Not verified.* The full timing run and the full coverage run were not repeated (35
+    and 48 minutes); the comparison of the two coverage tracers (§4.3) and the numbers of
+    the dropped mutation work (§6) are the stage's own.
+  - *A property of the data to keep in mind.* The 56th test of the sample differs by 103
+    statements of `gui/`: a statement that runs when a module is first imported is counted
+    for whichever test imports it first, so that share of a test's statements, and of the
+    statements "only it executes", depends on the order the tests run in.
+  - *For the owner.* The merge. After it, the main checkout has to be at `origin/main`
+    before the coordinator copies the data files into its `docs/testing/evidence/data/`.
