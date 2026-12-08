@@ -1,0 +1,9 @@
+# Cross-check of the per-test coverage run (docs/testing/evidence.md): the sys.monitoring
+# core sees every thread, QThreads included, but records no per-test context.
+[run]
+source = core, gui
+branch = false
+core = sysmon
+patch = subprocess
+parallel = true
+data_file = ${EVIDENCE_COVERAGE_DIR}/.coverage

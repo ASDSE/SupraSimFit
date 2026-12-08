@@ -114,3 +114,46 @@ the owner.
   - *For the owner.* Sign-off of the catalogue and the claim mapping. Sections C (data
     handling), K (simulation), L (results files) and N (fail-fast) rest on docstrings alone
     and are the ones to read first.
+
+### Stage 2 — evidence run
+
+- **Pull request:** not yet opened; the coordinator says when.
+- **Decisions** (the owner, through the coordinator, 2026-12-07/08):
+  - The four tests that fail on the base (`f4658958`) are recorded as failing, not fixed;
+    no issue for the three that read `Readme.md`. The fourth,
+    `test_the_point_weights_of_the_run_reach_every_worker_process`, was examined: the
+    behaviour it names holds in the present code (a run shows it), and the test indexes a
+    result element that `232558b4` removed. No issue opened. The check on this pull
+    request is that the suite's result equals the base's: the same four failures and no
+    other. It holds: the branch fails the same 4 tests and no other; its extra cases are
+    the documentation scan over this stage's files, one per file, all passing
+    (`evidence.md` §1).
+  - Heavy runs only on AC power, at most 8 workers, under `nice -n 15`.
+  - **Mutation testing dropped on 2026-12-08.** The owner's words: "I decided it is not
+    worth its cost here (long runs on the fit engine, heavy triage of survivors, and it
+    does not show which tests are redundant)." Its dependency (mutmut) and configuration
+    were removed. Numbers taken before the decision: 16 324 mutants of `core/` in 48 files;
+    every covering test against every mutant would take 5 039 CPU-hours (about 26 days at
+    8 workers); a timing sample of 40 random mutants (seed 20261208) ran in 720 s at 8
+    workers — 24 killed, 1 survived, 15 segmentation faults caused by fork isolation on
+    macOS. A time-boxed pilot on `core/models/` stays possible later, and only if the owner
+    asks for it.
+- **Artefacts:** `docs/testing/evidence.md`; scripts under `docs/testing/evidence/scripts/`;
+  coverage settings `docs/testing/evidence/coveragerc` and `coveragerc-sysmon`;
+  development dependencies pytest-cov and pytest-xdist. The data files (durations,
+  per-test coverage, the tests × statements matrix, unique and unexecuted statements,
+  per-file join, git history) are not committed: they live in the git-ignored
+  `docs/testing/evidence/data/`, which `.worktreeinclude` copies from the main checkout
+  into each new worktree (owner's decision, 2026-12-08). The coordinator copies them into
+  the main checkout after the merge.
+- **Measurements** (details and commands in `evidence.md`): 2 569 tests; serial run
+  2 068.6 s at `f4658958` on an idle machine on AC; 168 tests of 1 s or more take 88.9 %
+  of the time. Coverage of `core/` and `gui/`: 19 081 statements, 17 879 executed by a
+  test, 1 098 by no one, 3 540 by exactly one test; 302 tests execute a statement no other
+  test executes. Five functions of `core/` are executed by no test. History of 125 files
+  under `tests/`: 645 changes in 179 commits (feat 323, fix 177, test 70, refactor 42).
+- **Open questions for the owner:**
+  - Coverage of `validation/` was not measured; 210 tests exercise it, so what they alone
+    protect is not shown. Measure it (one serial coverage run, about 50 min)?
+- **For Stage 3:** three tests with a wall-clock limit failed under the load of the
+  mutation work and pass in every serial run (`evidence.md` §3.5).
