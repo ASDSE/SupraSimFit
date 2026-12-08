@@ -174,3 +174,24 @@ the owner.
   after Stage 4.
 - **For Stage 3:** three tests with a wall-clock limit failed under the load of the
   mutation work and pass in every serial run (`evidence.md` §3.5).
+- **Coordinator's verdict** (at `c9811944`): ready for the owner's merge.
+  - *Verified.* The pull request changes 16 files: documents and scripts under
+    `docs/testing/`, one line each in `.gitignore` and `.worktreeinclude`, and the two
+    development dependencies; nothing under `core/`, `validation/`, `gui/` or `tests/`, no
+    git-ignored file, no trace of mutation testing; numpy and scipy are at the versions of
+    `main`. Run again by the coordinator: the four failing tests fail on `main` with the
+    recorded messages; the history script reproduces both history files byte for byte; the
+    per-file join reproduces `by_test_file.csv` byte for byte; every total of §1, §3 and §4
+    of `evidence.md` recomputed from the data files equals the printed one; the worker
+    check of §1 prints the recorded four lines; `tests/unit/test_diagnostics.py` run alone
+    takes 23.9 s against the recorded 23.4 s, and its per-test statement counts equal the
+    recorded ones for 55 of its 56 tests.
+  - *Not verified.* The full timing run and the full coverage run were not repeated (35
+    and 48 minutes); the comparison of the two coverage tracers (§4.3) and the numbers of
+    the dropped mutation work (§6) are the stage's own.
+  - *A property of the data to keep in mind.* The 56th test of the sample differs by 103
+    statements of `gui/`: a statement that runs when a module is first imported is counted
+    for whichever test imports it first, so that share of a test's statements, and of the
+    statements "only it executes", depends on the order the tests run in.
+  - *For the owner.* The merge. After it, the main checkout has to be at `origin/main`
+    before the coordinator copies the data files into its `docs/testing/evidence/data/`.
