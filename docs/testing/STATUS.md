@@ -60,7 +60,8 @@ commit it was taken at and the command that produced it.
 | 0 | — | `brief.md`, `STATUS.md` | merged |
 | 1 | Core | `properties.md`: what must be true of the science, the data handling and the fail-fast contracts | the owner signs the catalogue off |
 | 2 | Both | `evidence.md`: measurements of the whole suite, GUI tests included | the recorded commands reproduce the numbers |
-| 3 | Core | `plan.md`: each core test mapped to the catalogue, the target architecture and the CI design for both tracks; a note at the top of `tests/CLAUDE.md` pointing to it | the owner approves the plan |
+| 3a | Core | `plan.md` part 1: each core test mapped to the catalogue, with what should happen to it; a note at the top of `tests/CLAUDE.md` pointing to it | the owner approves the map |
+| 3b | Core | `plan.md` part 2: the target architecture, the CI design for both tracks and the order of migration | the owner approves the plan |
 | 4 | Core | one pull request per module; the first adds the markers and the CI workflow | the checks above hold on each |
 | 5 | GUI | `gui-properties.md`: what must be true of the interface, from `docs/design/DESIGN.md`, `gui/CLAUDE.md` and the GUI conventions of `CLAUDE.md` | the owner signs the catalogue off |
 | 6 | GUI | `gui-plan.md`: each GUI test mapped to that catalogue | the owner approves the plan |
@@ -195,3 +196,31 @@ the owner.
     statements "only it executes", depends on the order the tests run in.
   - *For the owner.* The merge. After it, the main checkout has to be at `origin/main`
     before the coordinator copies the data files into its `docs/testing/evidence/data/`.
+
+### Stage 3a — core test map
+
+- **Pull request:** to be linked.
+- **Decisions:** the coordinator, during the stage, set the depth of the check of the
+  subagents' rows: every removal and merge of a fit-engine test and every row of the sign-off
+  list checked by hand, at least one in five of the other removals and merges and one in
+  twenty of the keeps and rewrites, and every other row of a file where a check overturns
+  one. The map adds a fifth verdict, `defer`, for tests whose subject is interface
+  behaviour; a test with an interface part is not removed in the core stage. A tolerance
+  stricter than the catalogue's is no reason to rewrite a test.
+- **Artefacts:** `docs/testing/plan.md`, part 1. Two data files, git-ignored like the other
+  evidence data: `docs/testing/evidence/data/core_test_map.csv` (one row per test function:
+  evidence, properties, oracle, verdict and reasons) and `core_property_map.csv` (per
+  property, the tests that verify it). The coordinator copies them into the main checkout
+  after the merge. A note at the top of `tests/CLAUDE.md` points to the plan.
+- **Measurements:** no suite run (documents only). The base is `main` at `cb68cdd8`, whose
+  `tests/` and `core/` equal those of the evidence base `f4658958`. 64 files, 963 test
+  functions, 1 414 cases, 1 451 s. Verdicts: keep 470, rewrite 83, merge 167, remove 143,
+  defer 100; after the plan about 691 test functions, and the removals save 126 s. 431 rows
+  were checked by hand, 25 verdicts changed. The contradictions were established by runs at
+  `cb68cdd8`, with the commands in `plan.md`. The documentation tests were run on the branch:
+  the same three failures as the base, and `plan.md` passes the scan of retired terms.
+- **Open questions for the owner** (`plan.md`, *What the owner decides*): the sign-off list
+  (187 tests that guard a claim and are not kept as they are); the `defer` verdict; the
+  documentation and thread-cap tests; which contradictions become issues (the writers lose
+  replicate names, a multi-sheet workbook names replicates by position, a `.xls` file is
+  refused with raw library text, two [I] details of SG-9); the catalogue gaps.
