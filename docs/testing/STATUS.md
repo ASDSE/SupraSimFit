@@ -199,7 +199,7 @@ the owner.
 
 ### Stage 3a — core test map
 
-- **Pull request:** to be linked.
+- **Pull request:** [ASDSE/SupraSimFit#68](https://github.com/ASDSE/SupraSimFit/pull/68).
 - **Decisions:** the coordinator, during the stage, set the depth of the check of the
   subagents' rows: every removal and merge of a fit-engine test and every row of the sign-off
   list checked by hand, at least one in five of the other removals and merges and one in
