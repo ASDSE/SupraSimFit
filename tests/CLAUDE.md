@@ -1,5 +1,9 @@
 # tests/ — Testing Philosophy
 
+> **The suite is being migrated.** A staged pass (`docs/testing/STATUS.md`) is
+> reorganising these tests. Read `docs/testing/plan.md` before you add or change a
+> test: it says what each test verifies and what is to happen to it.
+
 This suite protects the **scientific correctness** of a binding-assay fitting
 toolkit. A test earns its place by catching a plausible math or logic bug that
 would otherwise ship silently. Use these principles to decide *what* to test and
