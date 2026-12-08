@@ -224,3 +224,25 @@ the owner.
   documentation and thread-cap tests; which contradictions become issues (the writers lose
   replicate names, a multi-sheet workbook names replicates by position, a `.xls` file is
   refused with raw library text, two [I] details of SG-9); the catalogue gaps.
+- **Coordinator's verdict** (at `4c1d636d`): the map is ready to merge as a plan; its removals
+  are proposals that Stage 4 has to prove one by one.
+  - *Verified.* The pull request changes `plan.md`, this file and the four-line note in
+    `tests/CLAUDE.md`, and nothing else; no git-ignored file. The map is complete: the 64
+    core-track files hold 963 test functions and the per-test table has exactly those 963
+    rows; its counts by verdict, its 1 414 cases and its 1 450.9 s equal the summary of
+    `plan.md`. The five contradictions between code and catalogue were run again and give
+    the recorded outputs.
+  - *Sampled by the coordinator.* Nine verdicts drawn at random (seven removals, two merges)
+    were read against the tests. Seven hold as written. Two need care in Stage 4:
+    `test_pipeline_e2e.py::TestDBAEndToEnd::test_clean_round_trip` goes through `fit_assay`
+    and is removed in favour of a test of `Projection` alone, so the break that proves the
+    removal has to sit in the pipeline layer; and
+    `test_sensitivity.py::test_ka_dye_alone_shifts_ka` is the only test found that states an
+    uncertainty on a binding-constant input and reads the spread of the samples, while the
+    test named in its place states one on the titrant only.
+  - *Not verified.* The other 954 verdicts. The stage checked 431 rows by hand; the
+    coordinator's sample is nine.
+  - *What follows for Stage 4.* A removal whose named test does not fail under a break
+    placed where the removed test exercised the code is not made: the test stays, or is
+    merged or rewritten.
+  - *For the owner.* The six decisions listed in `plan.md` under *What the owner decides*.
