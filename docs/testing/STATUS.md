@@ -134,7 +134,7 @@ the owner.
 
 ### Stage 2 — evidence run
 
-- **Pull request:** not yet opened; the coordinator says when.
+- **Pull request:** [ASDSE/SupraSimFit#67](https://github.com/ASDSE/SupraSimFit/pull/67).
 - **Decisions** (the owner, through the coordinator, 2026-12-07/08):
   - The four tests that fail on the base (`f4658958`) are recorded as failing, not fixed;
     no issue for the three that read `Readme.md`. The fourth,
